@@ -29,7 +29,7 @@ end
 
 Backdoor-adjusted variational inference for treatment effect `τ` (GraphPPL + RxInfer).
 
-Requires `using RxInfer` before calling. See extension docstring for arguments.
+Requires `using RxInfer, GraphPPL, DataFrames` before calling. See extension docstring for arguments.
 """
 function infer_backdoor_effect(args...; kwargs...)
     ext = _require_rxinfer!(:infer_backdoor_effect)
@@ -39,7 +39,8 @@ end
 """
     backdoor_graphppl_model(; n_conf=0)
 
-GraphPPL `@model` generator for the Gaussian backdoor head. Requires `using RxInfer`.
+GraphPPL `@model` generator for the Gaussian backdoor head. Requires
+`using RxInfer, GraphPPL, DataFrames`.
 """
 function backdoor_graphppl_model(; kwargs...)
     ext = _require_rxinfer!(:backdoor_graphppl_model)
@@ -50,7 +51,7 @@ end
     ppl_data_from_spec(spec; kwargs...) -> NamedTuple
 
 Convert `prepare_for_rxinfer` output to RxInfer data (outcome, treatment, confounder matrix).
-Requires `using RxInfer`.
+Requires `using RxInfer, GraphPPL, DataFrames`.
 """
 function ppl_data_from_spec(args...; kwargs...)
     ext = _require_rxinfer!(:ppl_data_from_spec)
@@ -60,13 +61,20 @@ end
 """
     posterior_mean_τ(τ_posterior) -> Float64
 
-Posterior mean of `τ` from RxInfer marginals. Requires `using RxInfer`.
+Posterior mean of `τ` from RxInfer marginals. Requires
+`using RxInfer, GraphPPL, DataFrames`.
 """
 function posterior_mean_τ(args...)
     ext = _require_rxinfer!(:posterior_mean_τ)
     return ext.posterior_mean_τ(args...)
 end
 
+"""
+    residualise_backdoor(y, x, confounder_cols) -> (y_res, x_res)
+
+Partial out an intercept and confounders from outcome `y` and treatment `x`
+(Frisch–Waugh residualisation). Requires `using RxInfer, GraphPPL, DataFrames`.
+"""
 function residualise_backdoor(args...; kwargs...)
     ext = _require_rxinfer!(:residualise_backdoor)
     return ext.residualise_backdoor(args...; kwargs...)
@@ -79,13 +87,14 @@ Run optional RxInfer variational inference for the nonlinear bistable state-spac
 model. The transition is represented as an explicit nonlinear Delta factor and
 RxInfer applies local linearisation to pass Gaussian messages. This is an
 inference operation only; intervention semantics remain supplied by the caller.
+Requires `using RxInfer, GraphPPL, DataFrames`.
 """
 function infer_bistable_state_space(args...; kwargs...)
     ext = _require_rxinfer!(:infer_bistable_state_space)
     return ext.infer_bistable_state_space(args...; kwargs...)
 end
 
-"""Infer filtering and smoothing moments for a known linear Gaussian state model. Requires RxInfer."""
+"""Infer filtering and smoothing moments for a known linear Gaussian state model. Requires `using RxInfer, GraphPPL, DataFrames`."""
 function infer_linear_state_space(args...; kwargs...)
     ext = _require_rxinfer!(:infer_linear_state_space)
     return ext.infer_linear_state_space(args...; kwargs...)
@@ -113,19 +122,19 @@ function infer_nonlinear_state_space(args...; kwargs...)
     return ext.infer_nonlinear_state_space(args...; kwargs...)
 end
 
-"""Update a filtered state posterior using only new observations."""
+"""Update a filtered state posterior using only new observations. Requires `using RxInfer, GraphPPL, DataFrames`."""
 function update_state_posterior(args...; kwargs...)
     ext = _require_rxinfer!(:update_state_posterior)
     return ext.update_state_posterior(args...; kwargs...)
 end
 
-"""Return the smoothing cross-covariance of states at two occasions."""
+"""Return the smoothing cross-covariance of states at two time indices. Requires `using RxInfer, GraphPPL, DataFrames`."""
 function state_crosscovariance(args...; kwargs...)
     ext = _require_rxinfer!(:state_crosscovariance)
     return ext.state_crosscovariance(args...; kwargs...)
 end
 
-"""Construct the joint smoothing covariance in time-major state order on request."""
+"""Construct the joint smoothing covariance in time-major state order on request. Requires `using RxInfer, GraphPPL, DataFrames`."""
 function trajectory_covariance(args...; kwargs...)
     ext = _require_rxinfer!(:trajectory_covariance)
     return ext.trajectory_covariance(args...; kwargs...)

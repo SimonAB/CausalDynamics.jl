@@ -284,12 +284,17 @@ struct InterventionJustification
     end
 end
 
+"""Allowed [`InterventionJustification`](@ref) kinds for scalar ``do(\\cdot)`` on `:interval_summary` targets."""
 const MACRO_INTERVENTION_JUSTIFICATION_KINDS = (
     :trajectory_generator,
     :admissible_trajectory_distribution,
     :certificate_note,
 )
+
+"""Allowed [`InterventionJustification`](@ref) kinds for structural-constraint feasibility overrides."""
 const FEASIBILITY_JUSTIFICATION_KINDS = (:physical_justification,)
+
+"""All valid [`InterventionJustification`](@ref) kind symbols."""
 const JUSTIFICATION_KINDS = (
     MACRO_INTERVENTION_JUSTIFICATION_KINDS..., FEASIBILITY_JUSTIFICATION_KINDS...,
 )

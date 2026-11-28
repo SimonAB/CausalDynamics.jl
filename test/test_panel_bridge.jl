@@ -297,3 +297,35 @@ end
     @test plan_ok.estimability !== :structural_skip
     @test plan_ok.outcome === :fec2
 end
+
+@testset "panel bridge does not silently skip columns by default" begin
+    spec = TemporalDAGSpec(
+        nodes = [
+            TemporalNodeSpec(:sex; temporal_support = FromOnsetSupport(0)),
+            TemporalNodeSpec(:treat),
+            TemporalNodeSpec(:outcome),
+        ],
+        edges = [
+            (:sex, :treat, 0),
+            (:sex, :outcome, 0),
+            (:treat, :outcome, 0),
+        ],
+    )
+    u = unroll_temporal_dag(spec, 2)
+    query = TemporalEffectQuery(:treat, :outcome, 1, 1)
+    result = identify(u, query)
+
+    @test :sex in temporal_adjustment_columns(result, u)
+    @test !(:sex in temporal_adjustment_columns(result, u; skip = [:sex]))
+
+    wide_cols = [:sex, :treat1, :treat2, :outcome1, :outcome2]
+    inputs = CausalDynamics.resolve_panel_query(u, query, wide_cols)
+    @test :sex in inputs.adjustment_columns
+    inputs_skipped = CausalDynamics.resolve_panel_query(u, query, wide_cols; skip = [:sex])
+    @test !(:sex in inputs_skipped.adjustment_columns)
+
+    plan = plan_targeted_estimation(u, query, wide_cols)
+    @test :sex in plan.adjustment_columns
+    plan_skipped = plan_targeted_estimation(u, query, wide_cols; skip = [:sex])
+    @test !(:sex in plan_skipped.adjustment_columns)
+end

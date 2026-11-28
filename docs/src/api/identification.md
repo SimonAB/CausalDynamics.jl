@@ -54,6 +54,7 @@ legacy CausalDynamics entry points below. See the [CausalTargeted API overview](
 EstimationPlan
 plan_targeted_estimation
 plan_session_estimation(::TemporalUnrolling, ::TemporalEffectQuery, ::Integer, ::Any)
+session_slice
 ```
 
 The functions below form the qualified implementation interface used by

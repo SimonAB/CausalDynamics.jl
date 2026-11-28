@@ -609,7 +609,7 @@ function g_computation(
 end
 
 export AbstractCDM, DiscreteTimeCDM, CDMTrajectory
-export AbstractIntervention, DoSequence, do_sequence, intervention_value
+export DoSequence, do_sequence, intervention_value
 export AbstractDoAssignment, ConstantAssignment, SeriesAssignment, TimedAssignment
 export Policy, policy, policy_information_set, AbstractAvailability
 export GComputationResult, g_computation

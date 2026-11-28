@@ -40,6 +40,7 @@ canonical_intervention_descriptor
 compose_intervention_descriptors
 ComposedIntervention
 compose_intervention_bundle
+InterventionConflict
 SetState
 SetInitialCondition
 ReplacePolicy
@@ -58,6 +59,8 @@ intervention_fingerprint
 
 ```@docs
 FiniteLaw
+support
+probabilities
 pushforward
 law_equal
 law_distance

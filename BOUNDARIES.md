@@ -33,7 +33,7 @@
   Regression priors, nuisance candidates and policy-effect fitting belong to
   CausalTargeted. Unknown state-model parameters require separate validation.
 
-### Experimental (exported; outside the main pipeline)
+### Experimental (unexported; outside the main pipeline)
 
 - `infer_nonlinear_state_space`: scalar known-noise extended Kalman/RTS
   inference with joint covariance for its local Gaussian surrogate. It does

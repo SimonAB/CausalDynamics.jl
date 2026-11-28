@@ -105,7 +105,7 @@ Single-node supports map to their bare symbols; pointwise variables use
 function temporal_adjustment_columns(
     result::IdentificationResult,
     unrolling::TemporalUnrolling;
-    skip::AbstractVector{Symbol} = [:sex],
+    skip::AbstractVector{Symbol} = Symbol[],
     name_fn = panel_column_name,
 )
     omit = Set(skip)
@@ -277,7 +277,7 @@ function resolve_panel_query(
     query::TemporalEffectQuery,
     column_names;
     missingness = nothing,
-    skip::AbstractVector{Symbol} = [:sex],
+    skip::AbstractVector{Symbol} = Symbol[],
     name_fn = panel_column_name,
     outcome_specs::Dict{Symbol, NodeOutcomeSpec} = Dict{Symbol, NodeOutcomeSpec}(),
 )
@@ -390,7 +390,7 @@ function plan_targeted_estimation(
     query::TemporalEffectQuery,
     column_names;
     missingness = nothing,
-    skip::AbstractVector{Symbol} = [:sex],
+    skip::AbstractVector{Symbol} = Symbol[],
     name_fn = panel_column_name,
     discrete_treatment::Bool = true,
     outcome_specs::Dict{Symbol, NodeOutcomeSpec} = Dict{Symbol, NodeOutcomeSpec}(),
@@ -511,6 +511,11 @@ function plan_session_estimation(
 end
 
 export plan_session_estimation
-# `session_slice(::DataFrame, ...)` is implemented in CausalDynamicsDataFramesExt.
+"""
+    session_slice(df, session; id=:id, session_col=nothing, rename_session=true)
+
+Extract a single capture session from a long-format table. Implemented in the
+`DataFrames` package extension (`using DataFrames`).
+"""
 function session_slice end
 export session_slice

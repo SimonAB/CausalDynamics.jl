@@ -68,6 +68,9 @@ validate_intervention_semantics
 assert_interval_summary_do!
 assert_feasibility!
 InterventionJustification
+MACRO_INTERVENTION_JUSTIFICATION_KINDS
+FEASIBILITY_JUSTIFICATION_KINDS
+JUSTIFICATION_KINDS
 justifies
 intervention_targets
 ObservationSemantics

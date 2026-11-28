@@ -14,7 +14,7 @@ get_tmle_confounders
 
 ## RxInfer / GraphPPL (optional)
 
-Requires `using RxInfer` to load the `CausalDynamicsRxInfer` extension.
+Requires `using RxInfer, GraphPPL, DataFrames` to load the `CausalDynamicsRxInfer` extension.
 
 ```@docs
 prepare_for_rxinfer
@@ -23,6 +23,7 @@ infer_backdoor_effect
 posterior_mean_τ
 backdoor_graphppl_model
 ppl_data_from_spec
+residualise_backdoor
 prepare_for_turing
 get_data_for_ppl
 ```

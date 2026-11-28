@@ -24,7 +24,7 @@ end
 """
     Hypergraph
 
-**Experimental.** A hypergraph with vertices, edges, and hyperedges for modeling
+**Experimental.** A hypergraph with vertices, edges, and hyperedges for modelling
 higher-order interactions. Not wired into `identify` / backdoor / CDM pipelines;
 prefer `SimpleDiGraph` for identification and simulation.
 

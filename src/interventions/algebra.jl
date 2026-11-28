@@ -2,6 +2,12 @@
 
 abstract type AbstractTypedIntervention <: AbstractCausalIntervention end
 
+"""
+    InterventionConflict(message::String)
+
+Exception thrown when simultaneous interventions assign conflicting operations
+to the same target.
+"""
 struct InterventionConflict <: Exception
     message::String
 end

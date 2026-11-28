@@ -41,4 +41,4 @@ function certificate_dict(certificate::CertificateEnvelope)
 end
 
 export CDCS_CERTIFICATE_SCHEMA, certificate_schema_version, CertificateEnvelope,
-    certificate_envelope, certificate_dict
+    certificate_envelope

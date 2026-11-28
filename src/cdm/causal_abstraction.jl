@@ -27,7 +27,18 @@ function FiniteLaw(values::AbstractVector{T}, masses::AbstractVector{<:Real}) wh
     return FiniteLaw{T}(support_values, probabilities)
 end
 
+"""
+    support(law::FiniteLaw) -> Vector
+
+Return the support values of a [`FiniteLaw`](@ref).
+"""
 support(law::FiniteLaw) = law.support
+
+"""
+    probabilities(law::FiniteLaw) -> Vector{Float64}
+
+Return the normalised probability masses of a [`FiniteLaw`](@ref).
+"""
 probabilities(law::FiniteLaw) = law.probabilities
 
 """Map a finite law through a deterministic state map."""
