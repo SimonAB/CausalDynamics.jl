@@ -15,6 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.5.2] - 2026-11-28
+
+### Fixed
+
+- Changed default `skip` in `temporal_adjustment_columns`, `resolve_panel_query`,
+  and `plan_targeted_estimation` (`src/identification/panel_bridge.jl`) from
+  `[:sex]` to `Symbol[]` so no column is silently omitted by default; added
+  regression tests in `test/test_panel_bridge.jl`.
+- Replaced silent-pass `try ... catch` blocks in `test/test_best_practices.jl`
+  with explicit `@test_throws` and surgery assertions.
+- Untracked `Manifest.toml` from git (already listed in `.gitignore`).
+- Removed duplicate exports of `certificate_dict` and `AbstractIntervention`,
+  completed standalone docstrings and Documenter API `@docs` listings, updated
+  RxInfer extension docstrings to specify `using RxInfer, GraphPPL, DataFrames`,
+  and aligned British spelling and `BOUNDARIES.md` headings.
+
+### Added
+
+- Added `Aqua.jl` package quality tests (`test/test_aqua.jl`), Julia `1.12` to
+  the main CI test matrix, and a `core-only` CI job (`test/run_core_tests.jl`)
+  verifying core tests pass with all optional extensions unloaded.
+- Updated `.github/workflows/CompatHelper.yml` to `julia-actions/setup-julia@v3`.
+
 ## [0.5.1] - 2026-11-13
 
 - Add exact known-parameter linear Gaussian state inference, incremental updates
