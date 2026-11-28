@@ -94,5 +94,19 @@ using Test
         @test_throws ArgumentError CausalDynamics.infer_bistable_state_space(
             randn(3), zeros(3), zeros(3), zeros(3); Δt = 0,
         )
+
+        # Gaussian marginal summary across ExponentialFamily parameterisations
+        ext = Base.get_extension(CausalDynamics, :CausalDynamicsRxInfer)
+        for marginal in (
+            RxInfer.NormalMeanVariance(1.5, 0.25),
+            RxInfer.NormalMeanPrecision(1.5, 4.0),
+            RxInfer.NormalWeightedMeanPrecision(6.0, 4.0),
+        )
+            s = ext._normal_marginal_summary(marginal)
+            @test s.mean ≈ 1.5
+            @test s.variance ≈ 0.25
+            @test CausalDynamics.posterior_mean_τ(marginal) ≈ 1.5
+            @test CausalDynamics.posterior_mean_τ([marginal]) ≈ 1.5
+        end
     end
 end

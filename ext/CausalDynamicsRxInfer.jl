@@ -16,6 +16,7 @@ using CausalDynamics: CausalDynamics,
 using DataFrames: DataFrames
 using GraphPPL: GraphPPL
 using LinearAlgebra: rank
+using Statistics: mean, var
 using RxInfer: RxInfer, @model, infer, Normal, KeepLast, Linearization
 
 include("linear_state_space.jl")
@@ -69,12 +70,12 @@ end
 """
     posterior_mean_τ(τ_posterior) -> Float64
 
-Posterior mean of treatment effect `τ` from an RxInfer `NormalWeightedMeanPrecision` marginal
+Posterior mean of treatment effect `τ` from an RxInfer Gaussian marginal
 (or the last entry of an iteration history). Do not use `Statistics.mean` on the history vector.
 """
 function posterior_mean_τ(τ_posterior)
     m = τ_posterior isa AbstractVector && !isempty(τ_posterior) ? τ_posterior[end] : τ_posterior
-    return Float64(m.xi / m.w)
+    return _normal_marginal_summary(m).mean
 end
 
 """
@@ -150,8 +151,16 @@ end
 
 """Return the mean and variance encoded by a Gaussian RxInfer marginal."""
 function _normal_marginal_summary(marginal)
-    precision = Float64(marginal.w)
-    return (mean = Float64(marginal.xi / precision), variance = inv(precision))
+    if hasproperty(marginal, :μ) && hasproperty(marginal, :v)
+        return (mean = Float64(marginal.μ), variance = Float64(marginal.v))
+    elseif hasproperty(marginal, :μ) && hasproperty(marginal, :w)
+        return (mean = Float64(marginal.μ), variance = inv(Float64(marginal.w)))
+    elseif hasproperty(marginal, :xi) && hasproperty(marginal, :w)
+        precision = Float64(marginal.w)
+        return (mean = Float64(marginal.xi / precision), variance = inv(precision))
+    else
+        return (mean = Float64(mean(marginal)), variance = Float64(var(marginal)))
+    end
 end
 
 """Create semantic provenance for one nonlinear RxInfer fit."""
