@@ -3,6 +3,7 @@ using Test
 using Graphs
 
 @testset "CausalDynamics.jl" begin
+include("test_aqua.jl")
 include("test_graphs.jl")
 include("test_identification.jl")
 include("test_frontdoor_ci.jl")
