@@ -107,6 +107,63 @@ is_valid_instrument(g2, 1, 2, 3)  # false
 # References
 - Angrist, J. D., & Pischke, J. S. (2009). *Mostly Harmless Econometrics*, Chapter 4
 """
+function _has_directed_path_avoiding(g::AbstractGraph, source::Int, target::Int, forbidden::Int)::Bool
+    source == forbidden && return false
+    source == target && return true
+    visited = falses(nv(g))
+    visited[source] = true
+    visited[forbidden] = true
+    queue = Int[source]
+    head = 1
+    while head <= length(queue)
+        u = queue[head]
+        head += 1
+        for v in outneighbors(g, u)
+            v == target && return true
+            if !visited[v]
+                visited[v] = true
+                push!(queue, v)
+            end
+        end
+    end
+    return false
+end
+
+function _has_any_backdoor_path(g::AbstractGraph, source::Int, target::Int)::Bool
+    # A backdoor path starts with an edge into `source` (p -> source) and continues
+    # along undirected edges without revisiting `source` until reaching `target`.
+    visited = falses(nv(g))
+    visited[source] = true
+    queue = Int[]
+    for p in Graphs.inneighbors(g, source)
+        p == target && return true
+        if !visited[p]
+            visited[p] = true
+            push!(queue, p)
+        end
+    end
+    head = 1
+    while head <= length(queue)
+        u = queue[head]
+        head += 1
+        for v in outneighbors(g, u)
+            v == target && return true
+            if !visited[v]
+                visited[v] = true
+                push!(queue, v)
+            end
+        end
+        for v in Graphs.inneighbors(g, u)
+            v == target && return true
+            if !visited[v]
+                visited[v] = true
+                push!(queue, v)
+            end
+        end
+    end
+    return false
+end
+
 function is_valid_instrument(g::AbstractGraph, Z::Int, X::Int, Y::Int)
     check_node_indices!(g, Z, X, Y; names = ("Z", "X", "Y"))
     
@@ -116,22 +173,14 @@ function is_valid_instrument(g::AbstractGraph, Z::Int, X::Int, Y::Int)
     end
     
     # Condition 2: Z affects Y only through X (exclusion restriction)
-    # Check if there are any directed paths from Z to Y that don't go through X
-    paths_ZY = find_directed_paths(g, Z, Y)
-    for path in paths_ZY
-        if X ∉ path
-            return false  # Path from Z to Y that doesn't go through X
-        end
+    # O(|V|+|E|) BFS check for any directed path Z → Y avoiding X
+    if _has_directed_path_avoiding(g, Z, Y, X)
+        return false
     end
     
-    # Condition 3: Z is independent of confounders (no backdoor paths from Z to Y)
-    # This is harder to check without knowing confounders
-    # For now, we check if there are no backdoor paths
-    backdoor_paths = find_backdoor_paths(g, Z, Y)
-    if !isempty(backdoor_paths)
-        # Check if these paths are blocked (indicating independence)
-        # This is a simplified check
-        return false  # Conservative: if backdoor paths exist, may not be valid
+    # Condition 3: Z is independent of confounders (conservative check: no backdoor path Z → Y)
+    if _has_any_backdoor_path(g, Z, Y)
+        return false
     end
     
     return true

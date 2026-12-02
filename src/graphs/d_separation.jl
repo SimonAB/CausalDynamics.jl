@@ -39,33 +39,4 @@ function _as_node_set(::Nothing)
     return Set{Int}()
 end
 
-"""
-Internal helper for path enumeration: whether `Z` blocks a node sequence `path`.
-"""
-function _is_path_blocked(g::AbstractGraph, path::Vector{Int}, Z::Set)
-    n = length(path)
-    n < 3 && return false
-
-    for i in 2:(n - 1)
-        node = path[i]
-        prev, nxt = path[i - 1], path[i + 1]
-        is_collider = has_edge(g, prev, node) && has_edge(g, nxt, node)
-        if is_collider
-            if node in Z
-                continue
-            end
-            desc = get_descendants(g, node)
-            if !isempty(intersect(desc, Z))
-                continue
-            end
-            return true
-        else
-            if node in Z
-                return true
-            end
-        end
-    end
-    return false
-end
-
 export d_separated

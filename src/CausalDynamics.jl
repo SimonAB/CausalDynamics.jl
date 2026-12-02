@@ -117,4 +117,28 @@ include("cdm/causal_abstraction.jl")
 include("cdm/structural_constraints.jl")
 include("cdm/certificate.jl")
 
+using PrecompileTools: @setup_workload, @compile_workload
+
+@setup_workload begin
+    @compile_workload begin
+        _g = CausalGraph(3)
+        add_edge!(_g, 1, 2)
+        add_edge!(_g, 1, 3)
+        add_edge!(_g, 2, 3)
+        backdoor_adjustment_set(_g, 2, 3)
+        find_instruments(_g, 2, 3)
+        identify(_g, TotalEffectQuery(2, 3))
+
+        _spec = TemporalDAGSpec(;
+            nodes = [
+                TemporalNodeSpec(:A; temporal_support = PointwiseSupport()),
+                TemporalNodeSpec(:Y; temporal_support = PointwiseSupport()),
+            ],
+            edges = [LaggedEdge(:A, :Y, 0), LaggedEdge(:Y, :A, 1)],
+        )
+        _u = unroll_temporal_dag(_spec, 2)
+        causal_projection(_u)
+    end
+end
+
 end # module

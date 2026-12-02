@@ -202,11 +202,9 @@ function parse_temporal_support(::Nothing; onset = nothing)
     return PointwiseSupport()
 end
 
-function onset_from_support(support::TemporalSupport, fallback::Integer)
-    support isa FromOnsetSupport && return Int(support.onset)
-    support isa PointSupport && return Int(support.time)
-    return Int(fallback)
-end
+onset_from_support(support::FromOnsetSupport, ::Integer) = Int(support.onset)
+onset_from_support(support::PointSupport, ::Integer) = Int(support.time)
+onset_from_support(::TemporalSupport, fallback::Integer) = Int(fallback)
 
 """
     semantic_fingerprint(parts...) -> UInt64

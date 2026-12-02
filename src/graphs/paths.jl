@@ -160,6 +160,54 @@ When `directed=true`, only follows edge direction (used for directed path findin
 
 Raises `ArgumentError` if more than `max_paths` paths are found.
 """
+function _dfs_simple_paths!(
+    paths::Vector{Vector{Int}},
+    current_path::Vector{Int},
+    visited::BitVector,
+    g::AbstractGraph,
+    node::Int,
+    target::Int,
+    directed::Bool,
+    max_paths::Int,
+)::Bool
+    push!(current_path, node)
+    if node == target
+        exceeded = length(paths) >= max_paths
+        if !exceeded
+            push!(paths, copy(current_path))
+        end
+        pop!(current_path)
+        return exceeded
+    end
+
+    visited[node] = true
+    exceeded = false
+
+    for neighbor in outneighbors(g, node)
+        if !visited[neighbor]
+            if _dfs_simple_paths!(paths, current_path, visited, g, neighbor, target, directed, max_paths)
+                exceeded = true
+                break
+            end
+        end
+    end
+
+    if !directed && !exceeded
+        for neighbor in Graphs.inneighbors(g, node)
+            if !visited[neighbor]
+                if _dfs_simple_paths!(paths, current_path, visited, g, neighbor, target, directed, max_paths)
+                    exceeded = true
+                    break
+                end
+            end
+        end
+    end
+
+    pop!(current_path)
+    visited[node] = false
+    return exceeded
+end
+
 function _collect_simple_paths!(
     paths::Vector{Vector{Int}},
     g::AbstractGraph,
@@ -170,47 +218,8 @@ function _collect_simple_paths!(
 )
     max_paths < 0 && throw(ArgumentError("max_paths must be non-negative, got $max_paths."))
     current_path = Int[]
-    visited = Set{Int}()
-    exceeded = false
-
-    function dfs(node)
-        exceeded && return
-        push!(current_path, node)
-
-        if node == target
-            if length(paths) >= max_paths
-                exceeded = true
-            else
-                push!(paths, copy(current_path))
-            end
-            pop!(current_path)
-            return
-        end
-
-        push!(visited, node)
-
-        for neighbor in outneighbors(g, node)
-            if neighbor ∉ visited
-                dfs(neighbor)
-                exceeded && break
-            end
-        end
-
-        if !directed && !exceeded
-            for neighbor in Graphs.inneighbors(g, node)
-                if neighbor ∉ visited
-                    dfs(neighbor)
-                    exceeded && break
-                end
-            end
-        end
-
-        pop!(current_path)
-        delete!(visited, node)
-    end
-
-    dfs(source)
-    return exceeded
+    visited = falses(nv(g))
+    return _dfs_simple_paths!(paths, current_path, visited, g, Int(source), Int(target), directed, max_paths)
 end
 
 function _all_simple_paths(

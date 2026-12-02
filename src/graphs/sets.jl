@@ -20,16 +20,21 @@ seed is itself included in the result.
 """
 function _reachable_set(g::AbstractGraph, nodes, step::F) where {F}
     reached = Set{Int}()
+    n = nv(g)
     queue = Int[]
+    visited = falses(n)
     for seed in _node_set(nodes)
+        fill!(visited, false)
         empty!(queue)
         push!(queue, seed)
-        visited = Set{Int}([seed])
-        while !isempty(queue)
-            current = popfirst!(queue)
+        visited[seed] = true
+        head = 1
+        while head <= length(queue)
+            current = queue[head]
+            head += 1
             for next in step(g, current)
-                if next ∉ visited
-                    push!(visited, next)
+                if !visited[next]
+                    visited[next] = true
                     push!(reached, next)
                     push!(queue, next)
                 end

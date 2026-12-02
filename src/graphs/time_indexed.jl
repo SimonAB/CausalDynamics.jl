@@ -458,6 +458,14 @@ function temporal_edge_records(unrolling::TemporalUnrolling)
     ]
 end
 
+function _relation_kind_lookup(spec::TemporalDAGSpec)
+    lookup = Dict{Tuple{Symbol, Symbol}, Symbol}()
+    for edge in spec.edges
+        get!(lookup, (edge.parent, edge.child), edge.relation_kind)
+    end
+    return lookup
+end
+
 """Look up the declared `relation_kind` for an unrolled edge's variable pair."""
 function _declared_relation_kind(unrolling::TemporalUnrolling, parent::Integer, child::Integer)
     parent_var = unrolling.index_node[parent][1]
@@ -489,10 +497,11 @@ function causal_projection(unrolling::TemporalUnrolling)
     g = unrolling.graph
     causal = Graphs.DiGraph(Graphs.nv(g))
     constraints = NamedTuple[]
+    rel_lookup = _relation_kind_lookup(unrolling.spec)
     for edge in Graphs.edges(g)
         src = Graphs.src(edge)
         dst = Graphs.dst(edge)
-        declared = _declared_relation_kind(unrolling, src, dst)
+        declared = get(rel_lookup, (unrolling.index_node[src][1], unrolling.index_node[dst][1]), :causal_influence)
         if declared === :causal_influence
             Graphs.add_edge!(causal, src, dst)
         else
