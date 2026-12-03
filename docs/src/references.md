@@ -21,6 +21,8 @@ Shared BibTeX keys also appear in the [CDCS book `references.bib`](https://githu
 
 ## Structural causality and identification
 
+- Pearl, J. (1995). Causal diagrams for empirical research. *Biometrika*, *82*(4), 669–688. [doi:10.1093/biomet/82.4.669](https://doi.org/10.1093/biomet/82.4.669) — key `Pearl1995`
+
 - Pearl, J. (2009). *Causality: Models, Reasoning, and Inference* (2nd ed.). Cambridge University Press, Cambridge. — key `pearl2009causality`
 
 - Cinelli, C., Forney, A., & Pearl, J. (2024). A crash course in good and bad controls. *Sociological Methods & Research*, *53*(3), 1071–1104. [doi:10.1177/00491241221099552](https://doi.org/10.1177/00491241221099552) — key `cinelli2024goodbadcontrols`
@@ -48,6 +50,8 @@ Shared BibTeX keys also appear in the [CDCS book `references.bib`](https://githu
 - Robins, J. M., Hernán, M. A., & Brumback, B. (2000). Marginal structural models and causal inference in epidemiology. *Epidemiology*, *11*(5), 550–560. — key `robins2000marginal`
 
 - Hernán, M. A., & Robins, J. M. (2020). *Causal Inference: What If*. Chapman & Hall/CRC, Boca Raton, FL. — key `hernan2020causal`
+
+- Petersen, M. L., Porter, K. E., Gruber, S., Wang, Y., & van der Laan, M. J. (2012). Diagnosing and responding to violations in the positivity assumption. *Statistical Methods in Medical Research*, *21*(1), 31–54. [doi:10.1177/0962280210386207](https://doi.org/10.1177/0962280210386207) — key `petersen2012positivity`
 
 ## Time-indexed and dynamical models
 

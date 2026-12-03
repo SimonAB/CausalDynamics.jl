@@ -43,12 +43,12 @@ and outcome ``Y`` (Pearl, 2009; Cinelli, Forney & Pearl, 2024; Hernán & Robins,
 | **Mediator** (chain) | ``A \rightarrow M \rightarrow Y`` | Infection (``A``) triggers an immune response (``M``) that affects survival (``Y``). | **Do not adjust for ``M``.** Conditioning on ``M`` blocks the pathway you want to measure. |
 | **Collider** | ``A \rightarrow C \leftarrow Y`` | Both infection (``A``) and poor condition (``Y``) make an animal easier to trap (``C``). | **Do not condition on ``C``.** Restricting to or adjusting for ``C`` creates a spurious association between ``A`` and ``Y``. |
 
-`CausalDynamics` encodes these graphical rules algorithmically (Shpitser,
-VanderWeele & Robins, 2010; van der Zander, Liśkiewicz & Textor, 2019): you
-supply the directed acyclic graph (DAG) representing your scientific
-assumptions, and the package determines whether the target effect is
-identifiable and which variables belong in the adjustment set. Full citations
-and DOIs appear in [References](references.md).
+`CausalDynamics` implements graphical identification criteria (Shpitser,
+VanderWeele & Robins, 2010; van der Zander, Liśkiewicz & Textor, 2019).
+You supply the directed acyclic graph (DAG) representing your scientific
+assumptions. The result tells you whether the chosen criterion succeeds and
+which variables it selects. Full citations and DOIs appear in
+[References](references.md).
 
 ## Match your question and data to an API
 
@@ -67,6 +67,10 @@ and DOIs appear in [References](references.md).
 
 ## A biological example: good and bad controls
 
+The [parasite load tutorial](tutorial-adjustment.md) develops this example into
+an analysis from estimand to numerical contrast. The [adjustment
+guide](adjustment.md) derives the formula used there.
+
 Consider a field study of how parasite load (`A`) affects overwinter survival
 (`Y`):
 
@@ -74,8 +78,8 @@ Consider a field study of how parasite load (`A`) affects overwinter survival
   survival (a confounder).
 - Parasite load alters an immune marker (`M`), which in turn affects survival (a
   mediator).
-- Both heavy parasite load and poor survival prospects affect whether an animal
-  enters a live trap (`C`, a collider).
+- At the end of follow-up, parasite load and survival status both affect whether
+  an animal is recaptured alive (`C`, a collider).
 
 ```@example orientation-bio
 using CausalDynamics, Graphs
@@ -122,17 +126,14 @@ accidental adjustment for mediators or colliders.
   correct and we had unlimited data, could this causal effect be expressed from
   the observed distribution?* It does not test whether your data are large enough
   or whether a particular regression model is well specified.
-- **Garbage in, garbage out.** A valid certificate guarantees only that the
-  adjustment set is sound *under the assumed graph*. Omitting an unmeasured
-  confounder from the graph will produce an overconfident adjustment set; use
-  omitted-confounder sensitivity analysis in `CausalTargeted` (Cinelli &
-  Hazlett, 2020) to quantify how strong an unmeasured confounder would need to
-  be to overturn a conclusion.
-- **Not identifiable is a useful answer.** When `id.identifiable == false`, the
-  package is telling you that no statistical adjustment of the observed variables
-  can isolate the causal effect under your graph (Shpitser & Pearl, 2006): you
-  need an instrument, a frontdoor mechanism, longitudinal measurements, a
-  randomised intervention, or a different estimand.
+- **Check what was measured.** The `TotalEffectQuery` search treats graph
+  vertices as eligible covariates. A returned set that includes an unmeasured
+  common cause cannot be used to standardise the observed data. A graph that
+  omits that cause can give misleading guidance.
+- **Read failure in the scope of the query.** For `TotalEffectQuery`,
+  `id.identifiable == false` means that the backdoor search returned no set.
+  Other identification arguments have their own conditions. See the
+  [identification specification](api/identification.md).
 
 ## Plain-language glossary
 

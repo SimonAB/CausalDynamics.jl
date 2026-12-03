@@ -17,13 +17,17 @@ makedocs(
         prettyurls = get(ENV, "CI", nothing) == "true",
         canonical = "https://simonab.github.io/CausalDynamics.jl",
         assets = String[],
-        example_size_threshold = 0,  # always write @example figures to files
+        example_size_threshold = 16_384,  # embed small HTML widgets; Makie figures use PNG files
     ),
     pages = [
         "Home" => "index.md",
         "Choosing an approach" => "orientation.md",
         "Getting Started" => "getting-started.md",
+        "Tutorials" => [
+            "Parasite load and survival" => "tutorial-adjustment.md",
+        ],
         "Guides" => [
+            "Adjustment for a total effect" => "adjustment.md",
             "Worked examples" => "examples.md",
             "Hierarchical & nested units" => "hierarchy.md",
             "Missingness" => "missingness.md",

@@ -18,6 +18,12 @@ trajectories.
 [Choosing an approach](orientation.md) to match a biological question,
 estimand, and data structure to the right package and API.
 
+**Running your first causal analysis?** Work through [Parasite load and
+survival](tutorial-adjustment.md), from specifying an intervention to
+interpreting an age-standardised survival contrast. Continue with the
+[adjustment guide](adjustment.md) for the derivation and the
+[identification specification](api/identification.md) for the API contract.
+
 CausalDynamics provides causal graph operations and identification for structural
 and discrete-time dynamical models (CDMs). Identification and estimation names
 follow Pearl-style conventions (`d_separated`, `backdoor_adjustment_set`,

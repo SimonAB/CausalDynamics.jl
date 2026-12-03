@@ -37,6 +37,9 @@ IDENTIFICATION_STATUSES
 
 ## Unrolling and querying
 
+For an executable example of how a lagged mechanism and an intervention work
+on an unrolled graph, see [Follow an intervention through time](https://simonab.github.io/CausalWorkbench.jl/dev/tutorial-temporal/).
+
 ```@docs
 LaggedEdge
 TemporalNodeSpec

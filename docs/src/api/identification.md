@@ -4,20 +4,97 @@
 CurrentModule = CausalDynamics
 ```
 
-Backdoor and frontdoor adjustment criteria delegate to
-[CausalInference.jl](https://github.com/mschauer/CausalInference.jl) `gensearch`.
-Backdoor listing implements the complete adjustment framework of van der Zander,
-Liśkiewicz, and Textor (2019, [arXiv:1803.00116](https://arxiv.org/abs/1803.00116));
-frontdoor find/min/list implements the linear-time criterion of Wienöbst, van der
-Zander, and Liśkiewicz (2024, [arXiv:2211.16468](https://arxiv.org/abs/2211.16468)).
-Typed `identify` / `CausalQuery` follow Pearl (2009) and Shpitser & Pearl (2006).
-See [References](../references.md#adjustment-set-algorithms-causalinference--gensearch).
+Backdoor and frontdoor adjustment search delegate to
+[CausalInference.jl](https://github.com/mschauer/CausalInference.jl).
+The graphical criteria originate with [Pearl (1995)](https://doi.org/10.1093/biomet/82.4.669).
+The backdoor routines draw on the search framework of
+[van der Zander, Liśkiewicz & Textor (2019)](https://doi.org/10.1016/j.artint.2018.12.006).
+Frontdoor search draws on
+[Wienöbst, van der Zander & Liśkiewicz (2024)](https://doi.org/10.1609/aaai.v38i18.30043).
+See [References](../references.md) for full citations and open copies.
 
 For singleton mediators, prefer [`find_frontdoor_mediators`](@ref) over
 [`list_frontdoor_adjustment_sets`](@ref): the latter can materialise exponentially
 many sets on dense graphs.
 
 ## Queries and certificates
+
+### Total-effect queries on a static DAG
+
+`identify(g, TotalEffectQuery(treatment, outcome); node_names=nothing,
+missingness=nothing)` searches for a backdoor adjustment set. The query takes
+the treatment first and the outcome second. Use two `Int` vertex indices in
+`1:nv(g)` or two `Symbol` labels. Encode your proposed causal structure in a
+directed acyclic graph, such as a `Graphs.SimpleDiGraph`.
+Additional strategies, such as frontdoor identification, have separate entry
+points on this page.
+
+| Keyword | Accepted values and effect |
+| :-- | :-- |
+| `node_names` | A vector in vertex order with one name per vertex, or a dictionary from integer vertices to names. Names are converted to `Symbol`. Pass unique names covering every vertex. Graph metadata is unused for label resolution. |
+| `missingness` | `nothing` or a [`MissingnessSpec`](@ref). When supplied, it produces a separate certificate in `result.missingness`. The backdoor search and its status are unchanged. |
+
+With `node_names=nothing`, integer queries return adjustment indices in
+ascending vertex order. With names supplied, integer and symbol queries
+both return symbols in that same vertex order. A partial name map drops
+unnamed members from the returned vector without altering the search or
+its status. Supply a complete map even if the query names only two nodes.
+
+### Reading a backdoor certificate
+
+[`backdoor_adjustment_set`](@ref) takes integer vertices and returns one
+inclusion-minimal set, meaning that no proper subset of the returned set
+satisfies the criterion. Multiple minimal sets may exist. The search
+excludes the treatment, outcome and treatment descendants. It treats every
+remaining graph vertex as eligible, including vertices that represent
+unmeasured variables. Verify that the returned adjustment variables are
+available in the intended data and that the intervention contrast has
+adequate support.
+
+| Search outcome | `backdoor_adjustment_set` | `identify` result |
+| :-- | :-- | :-- |
+| Adjustment variables required | Nonempty `Set{Int}` | `identifiable == true`, `identification_status == :identified`, and `adjustment` lists the selected vertices with complete labelling |
+| No adjustment variables required | Empty `Set{Int}` | `identifiable == true`, `identification_status == :identified`, and `adjustment` is empty |
+| Search finds no backdoor set | `nothing` | `identifiable == false`, `identification_status == :not_identified_by_procedure`, and `adjustment` is empty |
+
+Read the status alongside `adjustment`. A negative search result answers
+only the backdoor question. The returned strategy is always `:backdoor`,
+and `assumptions` records `:no_unmeasured_confounding` and `:correct_graph`
+as assumptions. The `graph_hash` records the vertex count and directed edge
+set. Record the vertex labels and observation assumptions separately for
+reproducibility.
+
+For example, consider a graph with only ``Y \rightarrow A``. Querying the
+effect of ``A`` on ``Y`` gives an unsuccessful backdoor search because there
+is a direct edge into ``A`` from the outcome. The same graph implies zero
+effect of ``A`` on ``Y`` by the absence of a directed causal path.
+
+```@example adjustment-status
+using CausalDynamics, Graphs
+
+g = DiGraph(2)
+add_edge!(g, 2, 1) # Y → A
+names = [:A, :Y]
+effect_of_a = identify(g, TotalEffectQuery(:A, :Y); node_names = names)
+effect_of_y = identify(g, TotalEffectQuery(:Y, :A); node_names = names)
+
+@assert isempty(effect_of_a.adjustment) && isempty(effect_of_y.adjustment)
+@assert effect_of_a.identification_status == :not_identified_by_procedure
+@assert effect_of_y.identification_status == :identified
+(effect_of_a.identification_status, effect_of_y.identification_status)
+```
+
+An undirected or cyclic graph, an out-of-range index, or an unknown
+symbol in a supplied name map raises `ArgumentError`. A symbol query with
+no name map raises `MethodError`. These input errors occur before a
+certificate is returned.
+
+Use [`identification_report`](@ref) to inspect enumerated backdoor sets.
+Its `minimal` column marks the particular set chosen by
+`backdoor_adjustment_set`. Other enumerated sets may also be
+inclusion-minimal. See the [adjustment guide](../adjustment.md) for the
+identification argument and the [worked tutorial](../tutorial-adjustment.md)
+for an example of interpreting the certificate.
 
 ```@docs
 CausalQuery
