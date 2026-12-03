@@ -36,8 +36,8 @@ SetInitialCondition(target, value; scope::Symbol = :coordinate) = SetInitialCond
 Successor policy instance with a stable replacement identifier. Supply `rule`
 to execute CDM surgery; the identifier is the auditable name of the instance.
 """
-struct ReplacePolicy{R} <: AbstractTypedIntervention
-    target::Union{Int, Symbol}; replacement_id::String; interval; scope::Symbol; rule::R
+struct ReplacePolicy{I, R} <: AbstractTypedIntervention
+    target::Union{Int, Symbol}; replacement_id::String; interval::I; scope::Symbol; rule::R
 end
 ReplacePolicy(target, id::AbstractString; interval = :all, scope::Symbol = :unit, rule = nothing) =
     ReplacePolicy(target, String(id), interval, scope, rule)
@@ -49,8 +49,8 @@ end
 ReplaceParameter(target, id::AbstractString; scope::Symbol = :model) = ReplaceParameter(target, String(id), scope)
 
 """Replace a named mechanism on a stated interval (metadata until bound)."""
-struct ReplaceMechanism <: AbstractTypedIntervention
-    target::Union{Int, Symbol}; replacement_id::String; interval; scope::Symbol
+struct ReplaceMechanism{I} <: AbstractTypedIntervention
+    target::Union{Int, Symbol}; replacement_id::String; interval::I; scope::Symbol
 end
 ReplaceMechanism(target, id::AbstractString; interval = :all, scope::Symbol = :mechanism) = ReplaceMechanism(target, String(id), interval, scope)
 

@@ -39,6 +39,42 @@ function _chebyshev(a::AbstractVector{<:Real}, b::AbstractVector{<:Real})
 end
 
 """
+    _knn_indices!(nn, dists, data, query, K, exclude_start, exclude_stop) -> nn
+
+In-place brute-force Euclidean k-NN indices into rows of `data`, skipping rows in
+`exclude_start:exclude_stop` (Theiler window).
+"""
+function _knn_indices!(
+    nn::Vector{Int},
+    dists::Vector{Tuple{Float64, Int}},
+    data::AbstractMatrix{<:Real},
+    query::AbstractVector{<:Real},
+    K::Integer,
+    exclude_start::Int,
+    exclude_stop::Int,
+)
+    n = size(data, 1)
+    empty!(dists)
+    @inbounds for i in 1:n
+        (exclude_start <= i <= exclude_stop) && continue
+        d = 0.0
+        for j in axes(data, 2)
+            δ = Float64(data[i, j]) - Float64(query[j])
+            d += δ * δ
+        end
+        push!(dists, (d, i))
+    end
+    length(dists) < K && throw(ArgumentError(
+        "need at least $K neighbours after Theiler exclusion; got $(length(dists))",
+    ))
+    partialsort!(dists, 1:K; by = first)
+    @inbounds for r in 1:K
+        nn[r] = dists[r][2]
+    end
+    return nn
+end
+
+"""
     _knn_indices(data, query, K; exclude) -> Vector{Int}
 
 Brute-force Euclidean k-NN indices into rows of `data` (matrix with observations in rows).
@@ -225,18 +261,21 @@ function interventional_embedding_entropy(
     Y = delay_embed_effect(y, p)
     N = size(Y, 1)
     scores = Vector{Float64}(undef, N)
+    nn = Vector{Int}(undef, n_delta)
+    dists = Vector{Tuple{Float64, Int}}(undef, 0)
+    sizehint!(dists, N)
+    Yp = Matrix{Float64}(undef, n_delta, size(Y, 2))
+    Xp = Matrix{Float64}(undef, n_delta, size(X, 2))
     @inbounds for i in 1:N
         ids = max(1, i - Thei)
         idf = min(i + Thei, N)
-        exclude = Set(ids:idf)
-        nn = _knn_indices(Y, view(Y, i, :), n_delta; exclude = exclude)
-        Yp = Matrix{Float64}(undef, n_delta, size(Y, 2))
-        Xp = Matrix{Float64}(undef, n_delta, size(X, 2))
-        for (r, j) in enumerate(nn)
-            @inbounds for c in axes(Y, 2)
+        _knn_indices!(nn, dists, Y, view(Y, i, :), n_delta, ids, idf)
+        for r in 1:n_delta
+            j = nn[r]
+            for c in axes(Y, 2)
                 Yp[r, c] = Float64(Y[j, c]) - Float64(Y[i, c])
             end
-            @inbounds for c in axes(X, 2)
+            for c in axes(X, 2)
                 Xp[r, c] = Float64(X[j, c]) - Float64(X[i, c])
             end
         end
