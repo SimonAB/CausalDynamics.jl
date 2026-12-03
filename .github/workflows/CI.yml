@@ -4,23 +4,77 @@ on:
     branches:
       - main
     tags: ['*']
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'CITATION.cff'
+      - 'LICENSE'
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
+      - 'CITATION.cff'
+      - 'LICENSE'
+  schedule:
+    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ startsWith(github.ref, 'refs/pull/') }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
   linear-state-compatibility:
-    name: State inference - Julia ${{ matrix.version }} - RxInfer ${{ matrix.rxinfer }}
+    name: State inference - Julia 1.13 - RxInfer 6
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.13'
+      - uses: julia-actions/cache@v3
+      - name: Test exact linear Gaussian states with registered dependencies
+        env:
+          RXINFER_VERSION: '6'
+          JULIA_PKG_PRECOMPILE_AUTO: '0'
+        run: |
+          julia --startup-file=no --project=. --threads=auto -e '
+            using Pkg
+            package_path = pwd()
+            Pkg.activate(temp=true)
+            Pkg.develop(PackageSpec(path=package_path))
+            Pkg.add([
+              PackageSpec(name="RxInfer", version=ENV["RXINFER_VERSION"]),
+              PackageSpec(name="GraphPPL"),
+              PackageSpec(name="DataFrames"),
+            ])
+            Pkg.status()
+            include(joinpath(package_path, "test", "test_rxinfer_activation.jl"))
+            include(joinpath(package_path, "test", "test_linear_state_space.jl"))
+            include(joinpath(package_path, "test", "test_nonlinear_state_space.jl"))
+            include(joinpath(package_path, "test", "test_nonlinear_reference.jl"))
+          '
+
+  linear-state-compatibility-matrix:
+    name: State inference matrix - Julia ${{ matrix.version }} - RxInfer ${{ matrix.rxinfer }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        version: ['1.12', '1.13']
-        rxinfer: ['4', '5', '6']
+        include:
+          - version: '1.13'
+            rxinfer: '4'
+          - version: '1.13'
+            rxinfer: '5'
+          - version: '1.12'
+            rxinfer: '4'
+          - version: '1.12'
+            rxinfer: '5'
+          - version: '1.12'
+            rxinfer: '6'
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
@@ -48,19 +102,16 @@ jobs:
             include(joinpath(package_path, "test", "test_nonlinear_state_space.jl"))
             include(joinpath(package_path, "test", "test_nonlinear_reference.jl"))
           '
+
   core-only:
-    name: Core-only (extensions unloaded) - Julia ${{ matrix.version }}
+    name: Core-only (extensions unloaded) - Julia 1.13
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        version: ['1.12', '1.13']
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ matrix.version }}
+          version: '1.13'
       - uses: julia-actions/cache@v3
       - name: Run core-only tests with extensions unloaded
         run: |
@@ -72,6 +123,7 @@ jobs:
             Pkg.add(["Test", "Graphs", "LinearAlgebra", "Random", "Statistics"])
             include(joinpath(package_path, "test", "run_core_tests.jl"))
           '
+
   test:
     name: Julia ${{ matrix.version }} - ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
@@ -82,12 +134,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version:
-          - '1.12'
-          - '1.13'
-        os:
-          - ubuntu-latest
-          - macos-latest
+        include:
+          - version: '1.13'
+            os: ubuntu-latest
+            coverage: true
+          - version: '1.12'
+            os: ubuntu-latest
+            coverage: false
+          - version: '1.13'
+            os: macos-latest
+            coverage: false
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
@@ -97,6 +153,8 @@ jobs:
       # Optional DAGMakie extension (not in default Project.toml [targets] test).
       # CausalInference ≥0.19.4 allows GraphMakie 0.6; DAGMakie from General.
       - name: Test with optional DAGMakie
+        env:
+          CI_COVERAGE: ${{ matrix.coverage }}
         run: |
           julia --startup-file=no --threads=auto -e '
             using Pkg
@@ -108,10 +166,12 @@ jobs:
               @info "DAGMakie not on General; developing from GitHub"
               Pkg.develop(PackageSpec(url="https://github.com/SimonAB/DAGMakie.jl.git"))
             end
-            Pkg.test("CausalDynamics"; coverage=true)
+            Pkg.test("CausalDynamics"; coverage=(ENV["CI_COVERAGE"] == "true"))
           '
-      - uses: julia-actions/julia-processcoverage@v1
-      - uses: codecov/codecov-action@v7
+      - if: matrix.coverage
+        uses: julia-actions/julia-processcoverage@v1
+      - if: matrix.coverage
+        uses: codecov/codecov-action@v7
         with:
           files: lcov.info
           token: ${{ secrets.CODECOV_TOKEN }}
