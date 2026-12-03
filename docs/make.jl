@@ -32,6 +32,7 @@ makedocs(
             "Hierarchical & nested units" => "hierarchy.md",
             "Missingness" => "missingness.md",
         ],
+        "Case Studies" => "showcases.md",
         "Integrations" => [
             "Overview & estimation bridges" => "integration.md",
             "SciML & ODE discovery" => "SCIML_INTEGRATION.md",
