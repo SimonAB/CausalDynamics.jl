@@ -15,6 +15,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.6.0] - 2026-12-03
+
+### Breaking
+
+- Retired legacy `EstimationPlan`, `plan_targeted_estimation`, and
+  `plan_session_estimation` from `CausalDynamics` (moved to `CausalTargeted`
+  `0.6.0`). `CausalDynamics` retains structural panel resolution
+  (`CausalDynamics.resolve_panel_query`, `CausalDynamics.panel_query_support`,
+  `identification_support`, `session_slice`, `temporal_adjustment_columns`,
+  `query_panel_columns`, `OutcomeKind`, `NodeOutcomeSpec`).
+- Removed the deprecated `backend` keyword alias from
+  `interventional_embedding_entropy` (use `mi`).
+
+### Performance
+
+- Eliminated `Core.Box` in path DFS, switched IV checking to O(V+E) BFS,
+  preallocated IEE k-NN buffers, parameterised `interval` on `ReplacePolicy`
+  and `ReplaceMechanism`, and added a `PrecompileTools` workload.
+
+### Changed
+
+- Widened `DAGMakie` compat to include `0.3`.
+
 ## [0.5.2] - 2026-11-28
 
 ### Fixed

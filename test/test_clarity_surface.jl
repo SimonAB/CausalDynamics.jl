@@ -28,10 +28,9 @@ using Test
         )
         u = unroll_temporal_dag(spec, 2)
         query = TemporalEffectQuery(:grid_type, :fec, 1, 1)
-        @test_throws MethodError plan_targeted_estimation(
-            u, query, [:grid_type, :fec1];
-            unit_level = [:grid_type],
-        )
+        @test !isdefined(CausalDynamics, :EstimationPlan)
+        @test !isdefined(CausalDynamics, :plan_targeted_estimation)
+        @test !isdefined(CausalDynamics, :plan_session_estimation)
         @test_throws MethodError temporal_adjustment_columns(
             identify(u, query), u;
             unit_level = [:grid_type],

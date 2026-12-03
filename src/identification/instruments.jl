@@ -58,55 +58,6 @@ function find_instruments(g::AbstractGraph, X::Int, Y::Int)
     return instruments
 end
 
-"""
-    is_valid_instrument(g, Z, X, Y)
-
-Check if Z is a valid instrumental variable for X → Y.
-
-An instrument Z must satisfy three conditions:
-1. **Relevance**: Z has a causal effect on X (directed path Z → X)
-2. **Exclusion restriction**: Z affects Y only through X (all paths Z → Y go through X)
-3. **Independence**: Z is independent of confounders (no backdoor paths Z → Y)
-
-# Arguments
-- `g::AbstractGraph`: Directed acyclic graph
-- `Z::Int`: Potential instrument node
-- `X::Int`: Treatment node
-- `Y::Int`: Outcome node
-
-# Returns
-- `Bool`: `true` if Z is a valid instrument, `false` otherwise
-
-# Examples
-
-```julia
-using CausalDynamics, Graphs
-
-# Valid instrument
-g = DiGraph(4)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 2, 3)  # X → Y
-add_edge!(g, 4, 2)  # U → X
-add_edge!(g, 4, 3)  # U → Y
-
-is_valid_instrument(g, 1, 2, 3)  # true
-
-# Invalid: Z has direct path to Y
-g2 = DiGraph(3)
-add_edge!(g2, 1, 2)  # Z → X
-add_edge!(g2, 1, 3)  # Z → Y (violates exclusion)
-add_edge!(g2, 2, 3)  # X → Y
-
-is_valid_instrument(g2, 1, 2, 3)  # false
-```
-
-# Notes
-- The independence condition (3) is checked conservatively: if any backdoor paths exist, returns `false`
-- In practice, independence may hold even with backdoor paths if they are blocked
-
-# References
-- Angrist, J. D., & Pischke, J. S. (2009). *Mostly Harmless Econometrics*, Chapter 4
-"""
 function _has_directed_path_avoiding(g::AbstractGraph, source::Int, target::Int, forbidden::Int)::Bool
     source == forbidden && return false
     source == target && return true
@@ -164,6 +115,55 @@ function _has_any_backdoor_path(g::AbstractGraph, source::Int, target::Int)::Boo
     return false
 end
 
+"""
+    is_valid_instrument(g, Z, X, Y)
+
+Check if Z is a valid instrumental variable for X → Y.
+
+An instrument Z must satisfy three conditions:
+1. **Relevance**: Z has a causal effect on X (directed path Z → X)
+2. **Exclusion restriction**: Z affects Y only through X (all paths Z → Y go through X)
+3. **Independence**: Z is independent of confounders (no backdoor paths Z → Y)
+
+# Arguments
+- `g::AbstractGraph`: Directed acyclic graph
+- `Z::Int`: Potential instrument node
+- `X::Int`: Treatment node
+- `Y::Int`: Outcome node
+
+# Returns
+- `Bool`: `true` if Z is a valid instrument, `false` otherwise
+
+# Examples
+
+```julia
+using CausalDynamics, Graphs
+
+# Valid instrument
+g = DiGraph(4)
+add_edge!(g, 1, 2)  # Z → X
+add_edge!(g, 2, 3)  # X → Y
+add_edge!(g, 4, 2)  # U → X
+add_edge!(g, 4, 3)  # U → Y
+
+is_valid_instrument(g, 1, 2, 3)  # true
+
+# Invalid: Z has direct path to Y
+g2 = DiGraph(3)
+add_edge!(g2, 1, 2)  # Z → X
+add_edge!(g2, 1, 3)  # Z → Y (violates exclusion)
+add_edge!(g2, 2, 3)  # X → Y
+
+is_valid_instrument(g2, 1, 2, 3)  # false
+```
+
+# Notes
+- The independence condition (3) is checked conservatively: if any backdoor paths exist, returns `false`
+- In practice, independence may hold even with backdoor paths if they are blocked
+
+# References
+- Angrist, J. D., & Pischke, J. S. (2009). *Mostly Harmless Econometrics*, Chapter 4
+"""
 function is_valid_instrument(g::AbstractGraph, Z::Int, X::Int, Y::Int)
     check_node_indices!(g, Z, X, Y; names = ("Z", "X", "Y"))
     

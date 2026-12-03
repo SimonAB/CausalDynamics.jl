@@ -5,8 +5,8 @@
 
 Outcome family for a DAG node when planning targeted estimation.
 
-Use `OutcomeKind.count_outcome` for nonnegative count nodes (planner sets
-`family_outcome` to `:negbin` or `:poisson` on [`EstimationPlan`](@ref)).
+Use `OutcomeKind.count_outcome` for nonnegative count nodes (the CausalTargeted
+planner sets `family_outcome` to `:negbin` or `:poisson`).
 Use `OutcomeKind.binary` for presence endpoints (`family_outcome = :binomial`).
 """
 @enum OutcomeKind begin
@@ -163,107 +163,6 @@ function query_panel_columns(
 end
 
 """
-    EstimationPlan
-
-Planner output linking temporal identification to a CausalTargeted engine and
-wide-panel column names.
-"""
-struct EstimationPlan
-    engine::Symbol
-    treatment::Symbol
-    outcome::Symbol
-    presence_col::Union{Nothing, Symbol}
-    intensity_col::Union{Nothing, Symbol}
-    family_outcome::Union{Nothing, Symbol}
-    baseline::Vector{Symbol}
-    query::TemporalEffectQuery
-    identifiable::Bool
-    strategy::Symbol
-    adjustment_columns::Vector{Symbol}
-    missing_columns::Vector{Symbol}
-    min_complete_n::Union{Nothing, Int}
-    estimability::Union{Nothing, Symbol}
-    missingness_note::String
-    capture_conditioned::Bool
-end
-
-function EstimationPlan(
-    engine::Symbol,
-    treatment::Symbol,
-    outcome::Symbol,
-    baseline::Vector{Symbol},
-    query::TemporalEffectQuery,
-    identifiable::Bool,
-    strategy::Symbol,
-    adjustment_columns::Vector{Symbol},
-    missing_columns::Vector{Symbol};
-    presence_col::Union{Nothing, Symbol} = nothing,
-    intensity_col::Union{Nothing, Symbol} = nothing,
-    family_outcome::Union{Nothing, Symbol} = nothing,
-    min_complete_n::Union{Nothing, Int} = nothing,
-    estimability::Union{Nothing, Symbol} = nothing,
-    missingness_note::String = "",
-    capture_conditioned::Bool = false,
-)
-    return EstimationPlan(
-        engine, treatment, outcome, presence_col, intensity_col, family_outcome,
-        baseline, query, identifiable, strategy,
-        adjustment_columns, missing_columns,
-        min_complete_n, estimability, missingness_note, capture_conditioned,
-    )
-end
-
-function Base.show(io::IO, plan::EstimationPlan)
-    hurdle = plan.presence_col !== nothing ? ", hurdle" : ""
-    fam = plan.family_outcome === nothing ? "" : ", family=$(plan.family_outcome)"
-    power = plan.estimability === :underpowered ? " [underpowered]" :
-        plan.estimability === :empty ? " [empty]" :
-        plan.estimability === :structural_skip ? " [structural_skip]" : ""
-    print(io, "EstimationPlan(", plan.engine, ", ",
-        plan.treatment, " → ", plan.outcome, hurdle, fam,
-        ", baseline=", length(plan.baseline), " cols",
-        plan.identifiable ? "" : " [not identifiable]", power, ")")
-end
-
-"""Map planner outcome kind to CausalTargeted `family_outcome` hint."""
-function _family_outcome_for_spec(
-    spec::NodeOutcomeSpec;
-    count_family::Symbol = :negbin,
-)
-    if spec.kind == binary
-        return :binomial
-    elseif spec.kind == count_outcome
-        count_family in (:poisson, :negbin) || throw(ArgumentError(
-            "count_family must be :poisson or :negbin; got $count_family",
-        ))
-        return count_family
-    end
-    return nothing
-end
-
-"""
-    _targeted_engine_for_query(query, discrete_treatment, outcome_spec) -> Symbol
-
-Choose a default CausalTargeted runner symbol for a temporal query.
-"""
-function _targeted_engine_for_query(
-    query::TemporalEffectQuery,
-    discrete_treatment::Bool,
-    outcome_spec::NodeOutcomeSpec = NodeOutcomeSpec(gaussian),
-)
-    if outcome_spec.kind == hurdle
-        return :two_part_discrete_lmtp
-    end
-    if query.t_treat == query.t_outcome
-        return discrete_treatment ? :discrete_lmtp : :lmtp_grid
-    end
-    if query.treatment == query.outcome && query.t_treat < query.t_outcome
-        return :sequential_lmtp
-    end
-    return :lmtp_grid
-end
-
-"""
     CausalDynamics.resolve_panel_query(unrolling, query, column_names; missingness, skip, name_fn, outcome_specs)
 
 Identify a temporal query and resolve its wide-panel columns before choosing an
@@ -365,68 +264,8 @@ function panel_query_support(inputs; data = nothing, min_n::Int = 10)
     return (; min_complete_n, estimability, missingness_note, capture_conditioned)
 end
 
-"""
-    plan_targeted_estimation(unrolling, query, column_names; ...)
-
-Run temporal identification and return an [`EstimationPlan`](@ref) with engine
-choice (`:discrete_lmtp`, `:two_part_discrete_lmtp`, `:lmtp_grid`,
-`:sequential_lmtp`), treatment/outcome columns, and adjustment columns present in
-`column_names`.
-
-`discrete_treatment=true` (default) selects `:discrete_lmtp` for same-time
-contrasts; set `false` for continuous shift LMTP.
-
-`outcome_specs` maps DAG node symbols to [`NodeOutcomeSpec`](@ref); hurdle nodes
-populate `presence_col` and `intensity_col` for two-part LMTP runners.
-`OutcomeKind.binary` sets `family_outcome = :binomial`; `count_outcome` sets
-`:negbin` by default or `count_family = :poisson`.
-
-Pass `data=` (wide `NamedTuple` or table-like object) to attach empirical
-`min_complete_n` and `estimability` from [`identification_support`](@ref) on
-treatment, outcome, and adjustment columns.
-"""
-function plan_targeted_estimation(
-    unrolling::TemporalUnrolling,
-    query::TemporalEffectQuery,
-    column_names;
-    missingness = nothing,
-    skip::AbstractVector{Symbol} = Symbol[],
-    name_fn = panel_column_name,
-    discrete_treatment::Bool = true,
-    outcome_specs::Dict{Symbol, NodeOutcomeSpec} = Dict{Symbol, NodeOutcomeSpec}(),
-    count_family::Symbol = :negbin,
-    data = nothing,
-    min_n::Int = 10,
-)
-    inputs = resolve_panel_query(
-        unrolling, query, column_names;
-        missingness = missingness, skip = skip, name_fn = name_fn,
-        outcome_specs = outcome_specs,
-    )
-    (; result, outcome_spec) = inputs
-    engine = _targeted_engine_for_query(query, discrete_treatment, outcome_spec)
-    family_outcome = _family_outcome_for_spec(outcome_spec; count_family = count_family)
-    support = panel_query_support(inputs; data = data, min_n = min_n)
-    return EstimationPlan(
-        engine,
-        inputs.treatment,
-        inputs.outcome,
-        inputs.adjustment_columns,
-        query,
-        result.identifiable,
-        result.strategy,
-        inputs.adjustment_columns,
-        inputs.missing_columns;
-        presence_col = inputs.presence_col,
-        intensity_col = inputs.intensity_col,
-        family_outcome = family_outcome,
-        support...,
-    )
-end
-
 export OutcomeKind, NodeOutcomeSpec
 export temporal_adjustment_columns, adjustment_columns, query_panel_columns
-export EstimationPlan, plan_targeted_estimation
 
 """
     identification_support(data, columns; min_n=10) -> NamedTuple
@@ -478,39 +317,6 @@ end
 
 export identification_support
 
-"""
-    plan_session_estimation(unrolling, query, session; kwargs...) -> EstimationPlan
-
-Like [`plan_targeted_estimation`](@ref) for a **single session slice** from long
-capture data. When `query.t_outcome != session`, runs
-[`check_time_resolution`](@ref) and warns if resolution mismatches.
-
-Pass `data=` as the **session slice** (see `session_slice`), not the
-full long panel.
-"""
-function plan_session_estimation(
-    unrolling::TemporalUnrolling,
-    query::TemporalEffectQuery,
-    session::Integer,
-    column_names;
-    measured_at::AbstractDict{Symbol, Int} = Dict{Symbol, Int}(),
-    kwargs...,
-)
-    session = Int(session)
-    if query.t_outcome != session
-        mat = isempty(measured_at) ?
-            Dict(query.outcome => session) :
-            merge(Dict(query.outcome => session), measured_at)
-        issues = check_time_resolution(query, mat; warn = false)
-        if !isempty(issues)
-            @warn "plan_session_estimation: query time $(query.t_outcome) " *
-                  "≠ slice session $session ($(issues[1].message))"
-        end
-    end
-    return plan_targeted_estimation(unrolling, query, column_names; kwargs...)
-end
-
-export plan_session_estimation
 """
     session_slice(df, session; id=:id, session_col=nothing, rename_session=true)
 

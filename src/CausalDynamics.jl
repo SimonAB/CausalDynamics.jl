@@ -14,8 +14,8 @@ plotting and RxInfer / GraphPPL backdoor inference.
 Experimental (not exported; qualify as `CausalDynamics.…`): `Hypergraph` for
 higher-order edges; symbolic do-calculus stubs; constructor-only `normalise_*`
 validators. Prefer DAGMakie for figures. `CausalTargeted.plan_targeted_estimation`
-is the canonical estimator planner; CausalDynamics supplies panel facts and
-retains legacy `EstimationPlan` during transition.
+is the canonical estimator planner; CausalDynamics supplies structural
+identification, wide-panel column mapping, and empirical support facts.
 
 # Examples
 

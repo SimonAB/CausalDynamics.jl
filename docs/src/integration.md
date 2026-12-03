@@ -38,7 +38,7 @@ returned `EstimationPlan` with `CausalTargeted.run_estimation_plan`.
   `:sequential_lmtp`, `:lmtp_grid`, or `:two_part_discrete_lmtp`) and fits the
   nuisance and target estimators.
 
-See the [Identification API](api/identification.md#panel-planning-and-compatibility)
+See the [Identification API](api/identification.md#panel-bridge-and-support)
 and the [CausalTargeted.jl documentation](https://simonab.github.io/CausalTargeted.jl/dev/).
 
 ### TMLE.jl (optional point-treatment estimation)

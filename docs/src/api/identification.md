@@ -42,25 +42,16 @@ NodeOutcomeSpec
 identification_support
 ```
 
-## Panel planning and compatibility
+## Panel bridge and support
 
-CausalDynamics owns structural identification and supplies the panel columns
-and empirical support used in estimator planning. For new analyses, use
-`CausalTargeted.plan_targeted_estimation` and pass the returned plan to
-`CausalTargeted.run_estimation_plan`. The runner also accepts plans from the
-legacy CausalDynamics entry points below. See the [CausalTargeted API overview](https://simonab.github.io/CausalTargeted.jl/dev/api/).
+CausalDynamics owns structural identification and supplies the wide-panel column
+mapping and empirical support facts consumed by downstream planners. Use
+`CausalTargeted.plan_targeted_estimation` and `CausalTargeted.plan_session_estimation`
+to construct an `EstimationPlan` and pass it to `CausalTargeted.run_estimation_plan`.
+See the [CausalTargeted API overview](https://simonab.github.io/CausalTargeted.jl/dev/api/).
 
 ```@docs
-EstimationPlan
-plan_targeted_estimation
-plan_session_estimation(::TemporalUnrolling, ::TemporalEffectQuery, ::Integer, ::Any)
 session_slice
-```
-
-The functions below form the qualified implementation interface used by
-CausalTargeted.
-
-```@docs
 CausalDynamics.resolve_panel_query
 CausalDynamics.panel_query_support
 ```
