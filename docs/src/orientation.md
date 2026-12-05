@@ -21,10 +21,10 @@ statistical modelling:
 | **Estimate effects** | Given data and an adjustment set, what is the effect of shifting an exposure or treatment? | [CausalTargeted.jl](https://simonab.github.io/CausalTargeted.jl/dev/) |
 | **Decompose pathways** | How much of an effect acts directly versus through an intermediate mechanism? | [CausalMediation.jl](https://simonab.github.io/CausalMediation.jl/dev/) |
 
-Authoring split: **`@dag`** (DAGMakie) when you only need the graph and roles;
-**`@scm`** (this package) when you also need mechanisms. Prefer the shared
-token **`Do`** for interventions (`intervene(scm, Do(:X => x))`,
-`dagfigure_do_comparison(scm, Do(:X))`). See
+Authoring split: **`@dag`** (DAGMakie) when you only need the graph and roles
+(including rolled lags such as `H(t) → H(t+1)`); **`@scm`** (this package) when
+you also need mechanisms. Prefer the shared token **`Do`** for interventions
+(`intervene(scm, Do(:X => x))`, `dagfigure_do_comparison(scm, Do(:X))`). See
 [SCM authoring](api/scm.md#authoring-with-scm) ·
 [CDCS design principles](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/DESIGN_PRINCIPLES.md).
 
