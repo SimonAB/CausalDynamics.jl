@@ -57,6 +57,7 @@ intervene
 ```@docs
 AbstractSCM
 GraphSCM
+variable_index
 SymbolicSCM
 simulate_scm
 compute_counterfactual
