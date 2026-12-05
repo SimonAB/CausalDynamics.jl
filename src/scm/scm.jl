@@ -29,8 +29,10 @@ parents and `U_X` is exogenous noise.
 # Fields
 - `graph::DiGraph`: Directed acyclic graph representing causal structure
 - `equations::Dict{Int, Function}`: Dictionary mapping node indices to functions
-  - Function signature: `(parents, exogenous) -> value`
-- `exogenous::Set{Int}`: Set of nodes that are exogenous (have no parents)
+  - Function signature: `(parents..., exogenous) -> value`
+- `exogenous::Set{Int}`: Set of nodes marked exogenous at construction (informational)
+- `names::Vector{Symbol}`: Variable names aligned with vertex indices (defaults to
+  `:v1, :v2, …` when omitted)
 
 # Examples
 
@@ -50,6 +52,16 @@ equations = Dict(
 scm = GraphSCM(g, equations, Set([2, 4]))
 ```
 
+Prefer Pearl-style assignments when teaching or authoring mechanisms:
+
+```julia
+scm = @scm begin
+    Z := u
+    X := Z + u
+    Y := Z + u
+end
+```
+
 # Notes
 - Functions should be deterministic given parents and exogenous noise
 - Exogenous nodes must have no parents in the graph
@@ -58,11 +70,41 @@ scm = GraphSCM(g, equations, Set([2, 4]))
   (`sort(collect(inneighbors(g, node)))`), then the exogenous draw `U`. For
   ``Z \\to X``, ``Z \\to Y``, ``X \\to Y`` with nodes `(1=Z, 2=X, 3=Y)`, write
   `3 => (z, x, u) -> 2x + z + u`, not `(x, z, u)`.
+- [`@scm`](@ref) builds the graph and these index-ordered functions from named
+  assignments so callers need not manage declaration order by hand.
 """
 struct GraphSCM <: AbstractSCM
     graph::Graphs.DiGraph
     equations::Dict{Int, Function}
     exogenous::Set{Int}
+    names::Vector{Symbol}
+
+    function GraphSCM(
+        graph::Graphs.DiGraph,
+        equations::AbstractDict{<:Integer, <:Function},
+        exogenous::Set{<:Integer},
+        names::Union{Nothing, AbstractVector{Symbol}} = nothing,
+    )
+        n = Graphs.nv(graph)
+        resolved = names === nothing ? Symbol[Symbol(:v, i) for i in 1:n] : Symbol[names...]
+        length(resolved) == n ||
+            throw(ArgumentError("Expected $n variable names for a graph with $n nodes, got $(length(resolved))."))
+        allunique(resolved) || throw(ArgumentError("GraphSCM variable names must be unique."))
+        eqs = Dict{Int, Function}(Int(k) => v for (k, v) in equations)
+        exo = Set{Int}(Int(i) for i in exogenous)
+        return new(graph, eqs, exo, resolved)
+    end
+end
+
+"""
+    variable_index(scm::GraphSCM, name::Symbol) -> Int
+
+Return the vertex index for a named variable in `scm`.
+"""
+function variable_index(scm::GraphSCM, name::Symbol)
+    idx = findfirst(==(name), scm.names)
+    idx === nothing && throw(ArgumentError("Unknown SCM variable $(repr(name)). Known names: $(scm.names)."))
+    return idx
 end
 
 """
@@ -87,4 +129,4 @@ struct SymbolicSCM <: AbstractSCM
     exogenous::Set{Symbol}
 end
 
-export AbstractSCM, GraphSCM, SymbolicSCM
+export AbstractSCM, GraphSCM, SymbolicSCM, variable_index

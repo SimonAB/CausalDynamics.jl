@@ -27,19 +27,20 @@ interpreting an age-standardised survival contrast. Continue with the
 CausalDynamics provides causal graph operations and identification for structural
 and discrete-time dynamical models (CDMs). Identification and estimation names
 follow Pearl-style conventions (`d_separated`, `backdoor_adjustment_set`,
-`do_intervention`, `DiscreteTimeCDM`, …), implementing Pearl (2009) and related
-graphical criteria. Backdoor / frontdoor listing delegates to CausalInference
-`gensearch` (van der Zander et al., 2019; Wienöbst et al., 2024). Temporal
-identity may use the closed lexicon on [Terminology](terminology.md). See
-[Scope](scope.md) for what is in core versus deferred. DOIs:
+`@scm`, `Do` / `intervene`, `DiscreteTimeCDM`, …), implementing Pearl (2009) and
+related graphical criteria. Backdoor / frontdoor listing delegates to
+CausalInference `gensearch` (van der Zander et al., 2019; Wienöbst et al., 2024).
+Temporal identity may use the closed lexicon on [Terminology](terminology.md).
+See [Scope](scope.md) for what is in core versus deferred. DOIs:
 [References](references.md).
 
 The package covers d-separation and path finding; backdoor, frontdoor, and
-instrumental-variable criteria; static `GraphSCM` simulation with `do(·)` and
-shared-`U` counterfactuals; discrete-time CDMs (`DoSequence`, trajectory
-simulation); soft interventions and g-computation; and time-indexed identification
-via unrolled lag DAGs. Optional extensions load DAGMakie plotting, RxInfer /
-GraphPPL backdoor inference, and Associations.jl discovery bridges.
+instrumental-variable criteria; named `@scm` / `GraphSCM` simulation with
+`intervene(scm, Do(:X => x))` and shared-`U` counterfactuals; discrete-time CDMs
+(`DoSequence`, trajectory simulation); soft interventions and g-computation; and
+time-indexed identification via unrolled lag DAGs. Optional extensions load
+DAGMakie plotting, RxInfer / GraphPPL backdoor inference, and Associations.jl
+discovery bridges.
 
 ## Compared with R and Python
 

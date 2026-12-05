@@ -12,8 +12,9 @@ CDMs it is accepted as a hard pin (prefer [`DoPin`](@ref) / [`do_pin`](@ref)).
 - `value::Any`: Value to set the variable to
 
 # Notes
-- For `GraphSCM`, use integer node indices; symbol resolution is reserved for future
-  `SymbolicSCM` / `CausalGraph` name maps.
+- Prefer the teaching token [`Do`](@ref) with [`intervene`](@ref) /
+  [`compute_counterfactual`](@ref). `DoIntervention` remains the low-level type.
+- For `GraphSCM`, `variable` may be an integer index or a `Symbol` name from `@scm`.
 """
 struct DoIntervention <: AbstractCausalIntervention
     variable::Union{Int, Symbol}
@@ -71,26 +72,19 @@ with a constant assignment `X := x`, removing its dependence on parents
 # Examples
 
 ```julia
-using CausalDynamics, Graphs
+using CausalDynamics
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 2, 3)  # X → Y
+scm = @scm begin
+    Z := u
+    X := Z + u
+    Y := 2X + u
+end
 
-equations = Dict{Int, Function}(
-    1 => (args...) -> args[end],          # Z = U_Z
-    2 => (z, u) -> z + u,                 # X = Z + U_X
-    3 => (x, u) -> 2x + u                 # Y = 2X + U_Y
-)
+# Prefer the shared Do token:
+scm_do = intervene(scm, Do(:X => 5.0))
 
-scm = GraphSCM(g, equations, Set([1]))
-
-# Intervene: do(X = 5)
-intervention = do_intervention(2, 5.0)
-scm_do = apply_intervention(scm, intervention)
-
-# In scm_do, node 2's equation is replaced with constant 5.0,
-# and the edge Z → X is removed.
+# Low-level equivalent:
+# scm_do = apply_intervention(scm, do_intervention(:X, 5.0))
 ```
 
 # Notes
@@ -105,12 +99,14 @@ function apply_intervention(scm::GraphSCM, intervention::DoIntervention)
     var = intervention.variable
     val = intervention.value
 
-    # Resolve variable to node index
+    # Resolve variable to node index (integer or Symbol name from `@scm` / `names`)
     node = if var isa Int
         var
+    elseif var isa Symbol
+        variable_index(scm, var)
     else
         throw(ArgumentError(
-            "Symbol-based variable resolution not yet supported for GraphSCM. Use integer node indices."
+            "GraphSCM interventions require an Int index or a Symbol variable name, got $(typeof(var))."
         ))
     end
 
@@ -129,7 +125,7 @@ function apply_intervention(scm::GraphSCM, intervention::DoIntervention)
     new_equations = copy(scm.equations)
     new_equations[node] = (args...) -> val
 
-    return GraphSCM(new_graph, new_equations, scm.exogenous)
+    return GraphSCM(new_graph, new_equations, scm.exogenous, scm.names)
 end
 
 """
@@ -225,7 +221,6 @@ values = simulate_scm(scm, U)
 """
 function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Int, T}) where T
     g = scm.graph
-    n = nv(g)
 
     # Topological sort for evaluation order
     topo_order = Graphs.topological_sort(g)
@@ -239,9 +234,10 @@ function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Int, T}) where T
 
         if haskey(scm.equations, node)
             eq = scm.equations[node]
-            # Call equation with parent values followed by exogenous value
+            # Parent values then exogenous draw. `invokelatest` allows equations
+            # compiled by `@scm` (via `Core.eval`) to run in the same world age.
             args = vcat(parent_vals, [u])
-            values[node] = eq(args...)
+            values[node] = Base.invokelatest(eq, args...)
         else
             # No equation defined — use exogenous value directly
             values[node] = u
@@ -249,6 +245,20 @@ function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Int, T}) where T
     end
 
     return values
+end
+
+"""
+    simulate_scm(scm::GraphSCM, exogenous_values::Dict{Symbol, <:Any})
+
+Simulate using named exogenous draws keyed by [`GraphSCM`](@ref).`names`
+(as produced by [`@scm`](@ref)). Returns `Dict{Symbol, Any}`.
+"""
+function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Symbol, T}) where T
+    by_index = Dict{Int, Any}(
+        variable_index(scm, name) => value for (name, value) in exogenous_values
+    )
+    values = simulate_scm(scm, by_index)
+    return Dict{Symbol, Any}(scm.names[i] => values[i] for i in keys(values))
 end
 
 export DoIntervention, apply_intervention, do_intervention, simulate_scm

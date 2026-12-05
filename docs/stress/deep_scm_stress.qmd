@@ -26,6 +26,10 @@ adds **application-scale** probes: large and wide panels, an AgeSCM-pattern Lux
 1D-CNN encoder stub, ODE residuals under `do`, generative L3 abduction, and a
 Phase 1→2b hand-off ledger.
 
+Teaching and Documenter examples prefer `@scm` with `intervene(..., Do(:X => x))`.
+This stress notebook keeps integer-indexed `graphscm_with_mechanisms` /
+`do_intervention` because the Lux mechanism bridge is wired by vertex index.
+
 Estimation on codes (mediation / LMTP / missing $Y$) is in the sibling
 [CausalTargeted deep_scm_estimation_stress.qmd](https://github.com/SimonAB/CausalTargeted.jl/blob/main/docs/stress/deep_scm_estimation_stress.qmd).
 

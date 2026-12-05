@@ -1,7 +1,24 @@
 module CausalDynamicsDataFramesExt
 
 using CausalDynamics
+using CausalDynamics: GraphSCM, simulate_scm
 using DataFrames
+using Random
+
+"""
+    Random.rand(scm::GraphSCM, n::Integer; rng=Random.default_rng()) -> DataFrame
+
+Draw `n` i.i.d. samples from a named [`GraphSCM`](@ref) into a `DataFrame`
+(standard normal private noise). Requires DataFrames.
+
+```julia
+using CausalDynamics, DataFrames, StableRNGs
+df = rand(scm, 500; rng = StableRNG(1))
+```
+"""
+function Random.rand(scm::GraphSCM, n::Integer; rng::AbstractRNG = Random.default_rng())
+    return DataFrame(simulate_scm(scm, n; rng))
+end
 
 """
     DataFrame(panel::CDMPanel)

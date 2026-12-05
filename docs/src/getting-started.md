@@ -306,29 +306,27 @@ Layout and styling conventions: [DAGMakie user guide](https://simonab.github.io/
 
 ## 5. SCM simulation and intervention
 
+Prefer [`@scm`](@ref) for named structural assignments. Use DAGMakie `@dag` only
+when you need structure without mechanisms (see
+[SCM authoring](api/scm.md#authoring-with-scm)).
+
 `simulate_scm` evaluates each structural equation with **parent values in sorted
-`inneighbors` order**, followed by that node's exogenous draw `U`. When several
-parents exist, match the function argument order to ascending parent node indices
-(e.g. for ``Z \to Y`` and ``X \to Y``, use `(z, x, u) -> …`, not `(x, z, u)`).
+`inneighbors` order**, followed by that node's exogenous draw `U`. With `@scm`,
+you pass named draws and receive named values; use [`intervene`](@ref) for
+`do(·)` and `rand(scm, n)` (with DataFrames) for i.i.d. samples.
 
 ```@example gs-scm
-using CausalDynamics, Graphs
+using CausalDynamics
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 1, 3)  # Z → Y
-add_edge!(g, 2, 3)  # X → Y
-
-equations = Dict{Int, Function}(
-    1 => (u,) -> u,
-    2 => (z, u) -> z + u,
-    3 => (z, x, u) -> 2x + z + u,
-)
-scm = GraphSCM(g, equations, Set{Int}())
-U = Dict(1 => 1.0, 2 => 0.5, 3 => -0.3)
+scm = @scm begin
+    Z := u
+    X := Z + u
+    Y := 2X + Z + u
+end
+U = Dict(:Z => 1.0, :X => 0.5, :Y => -0.3)
 y_factual = simulate_scm(scm, U)
-y_do = simulate_scm(apply_intervention(scm, do_intervention(2, 10.0)), U)
-(factual_Y = y_factual[3], do_Y = y_do[3])
+y_do = simulate_scm(intervene(scm, Do(:X => 10.0)), U)
+(factual_Y = y_factual[:Y], do_Y = y_do[:Y])
 ```
 
 Shared-`U` counterfactuals and discrete-time CDMs: [SCM API](api/scm.md) ·

@@ -87,38 +87,34 @@ id_tr = identify(
 ### Static `GraphSCM`, colliders, and counterfactuals
 
 A [`GraphSCM`](@ref) binds structural equations to a DAG so you can simulate
-data under observational conditions or interventions (`do_intervention`) and
-compute individual counterfactuals holding exogenous noise `U` constant
-(Pearl, 2009; Cinelli, Forney & Pearl, 2024).
+data under observational conditions or interventions and compute individual
+counterfactuals holding exogenous noise `U` constant (Pearl, 2009; Cinelli,
+Forney & Pearl, 2024). Prefer [`@scm`](@ref) and [`Do`](@ref) for named
+assignments; use DAGMakie `@dag` only when you need structure without mechanisms.
 
 ```@example examples-scm
-using CausalDynamics, Graphs
+using CausalDynamics
 
-# 1=W (age), 2=A (infection), 3=Y (survival score), 4=C (trap capture, collider)
-g_scm = DiGraph(4)
-add_edge!(g_scm, 1, 2); add_edge!(g_scm, 1, 3)
-add_edge!(g_scm, 2, 3)
-add_edge!(g_scm, 2, 4); add_edge!(g_scm, 3, 4)  # A → C ← Y
+# W (age), A (infection), Y (survival score), C (trap capture, collider)
+scm = @scm begin
+    W := u
+    A := 0.5W + u
+    Y := -1.2A + 0.8W + u
+    C := 0.6A - 0.5Y + u
+end
 
 # Confirm C is excluded from the backdoor adjustment set for A → Y
-adj = backdoor_adjustment_set(g_scm, 2, 3)
-
-equations = Dict(
-    1 => (u) -> u,
-    2 => (w, u) -> 0.5 * w + u,
-    3 => (w, a, u) -> -1.2 * a + 0.8 * w + u,
-    4 => (a, y, u) -> 0.6 * a - 0.5 * y + u,
-)
-scm = GraphSCM(g_scm, equations, Set([1]))
+adj = backdoor_adjustment_set(scm, :A, :Y)
 
 # Individual counterfactual: what if this animal's infection A were set to 0.0?
-U = Dict(1 => 1.0, 2 => 0.8, 3 => -0.2, 4 => 0.1)
-cf = compute_counterfactual(scm, do_intervention(2, 0.0), U)
+# U is exogenous noise (abduced), not the observed outcomes.
+U = (W = 1.0, A = 0.8, Y = -0.2, C = 0.1)
+cf = compute_counterfactual(scm, Do(:A => 0.0), U)
 (
     adjust_nodes = adj,
-    factual_A = round(cf.factual[2]; digits = 2),
-    factual_Y = round(cf.factual[3]; digits = 2),
-    cf_Y_under_do0 = round(cf.counterfactual[3]; digits = 2),
+    factual_A = round(cf.factual[:A]; digits = 2),
+    factual_Y = round(cf.factual[:Y]; digits = 2),
+    cf_Y_under_do0 = round(cf.counterfactual[:Y]; digits = 2),
 )
 ```
 

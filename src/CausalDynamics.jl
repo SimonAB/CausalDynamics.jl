@@ -89,6 +89,8 @@ include("scm/scm.jl")
 include("scm/symbolic_scm.jl")
 include("scm/interventions.jl")
 include("scm/counterfactuals.jl")
+include("scm/authoring.jl")
+include("scm/named_api.jl")
 
 # Discrete-time Causal Dynamical Models
 include("cdm/discrete_cdm.jl")

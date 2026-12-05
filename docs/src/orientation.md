@@ -16,10 +16,17 @@ statistical modelling:
 
 | Task | Typical question | Package |
 |------|------------------|---------|
-| **Draw assumptions** | How do variables in my system influence one another? | [DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/) |
-| **Identify & simulate** | Which covariates must I adjust for (or exclude)? Can this effect be identified at all? How does the system respond to an intervention? | **CausalDynamics.jl** (this package) |
+| **Draw assumptions** | How do variables in my system influence one another? | [DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/) — [`@dag`](https://simonab.github.io/DAGMakie.jl/dev/guide/authoring/) for structure-only diagrams |
+| **Identify & simulate** | Which covariates must I adjust for (or exclude)? Can this effect be identified at all? How does the system respond to an intervention? | **CausalDynamics.jl** (this package) — identify on graphs; author executable models with [`@scm`](@ref) |
 | **Estimate effects** | Given data and an adjustment set, what is the effect of shifting an exposure or treatment? | [CausalTargeted.jl](https://simonab.github.io/CausalTargeted.jl/dev/) |
 | **Decompose pathways** | How much of an effect acts directly versus through an intermediate mechanism? | [CausalMediation.jl](https://simonab.github.io/CausalMediation.jl/dev/) |
+
+Authoring split: **`@dag`** (DAGMakie) when you only need the graph and roles;
+**`@scm`** (this package) when you also need mechanisms. Prefer the shared
+token **`Do`** for interventions (`intervene(scm, Do(:X => x))`,
+`dagfigure_do_comparison(scm, Do(:X))`). See
+[SCM authoring](api/scm.md#authoring-with-scm) ·
+[CDCS design principles](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/DESIGN_PRINCIPLES.md).
 
 A standard workflow moves from left to right: state the causal graph, obtain an
 identification certificate from `CausalDynamics`, and pass that certificate to an

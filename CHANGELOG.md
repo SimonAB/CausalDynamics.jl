@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
 - Add experimental scalar known-noise nonlinear state filtering/smoothing,
   joint covariance for one local Gaussian surrogate, and timed continuation.
   The affine limit has an independent Gaussian oracle; nonlinear approximation
@@ -14,6 +16,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Stress validation sweeps sine amplitude against the independent grid
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
+
+## [0.7.0] - 2026-12-05
+
+### Added
+
+- Pearl-style `@scm` authoring and a shared named intervention token `Do`
+  (`intervene(scm, Do(:X => x))`, named `d_separated` / `backdoor_adjustment_set`,
+  `rand(scm, n)` via the DataFrames extension, named `compute_counterfactual`).
+  Integer-indexed `GraphSCM` / `do_intervention` remain the low-level path.
+- CausalDynamics↔DAGMakie extension helpers for `Do` plot comparisons,
+  GraphSCM/DAGState Symbol queries, and Quarto-friendly `dagfigure_*` wiring.
+
+### Fixed
+
+- `simulate_scm` calls structural equations via `invokelatest` so `@scm`-compiled
+  functions work in the same world age (scripts that sample immediately).
+
+### Changed
+
+- Widened `DAGMakie` compat to include `0.4`.
 
 ## [0.6.0] - 2026-12-03
 

@@ -87,18 +87,18 @@ using DAGMakie, CairoMakie
 fig = plot_backdoor_paths(g, 2, 3; node_labels = ["Z", "X", "Y"])
 ```
 
-SCM intervention sketch:
+SCM intervention sketch (prefer `@scm` for named structure + mechanisms;
+use DAGMakie `@dag` when you only need the graph for identification):
 
 ```julia
-equations = Dict{Int, Function}(
-    1 => (u,) -> u,
-    2 => (z, u) -> z + u,
-    3 => (z, x, u) -> 2x + z + u,
-)
-scm = GraphSCM(g, equations, Set{Int}())
-U = Dict(1 => 1.0, 2 => 0.5, 3 => -0.3)
+scm = @scm begin
+    Z := u
+    X := Z + u
+    Y := 2X + Z + u
+end
+U = Dict(:Z => 1.0, :X => 0.5, :Y => -0.3)
 factual = simulate_scm(scm, U)
-intervened = simulate_scm(apply_intervention(scm, do_intervention(2, 10.0)), U)
+intervened = simulate_scm(intervene(scm, Do(:X => 10.0)), U)
 ```
 
 ## Ecosystem
