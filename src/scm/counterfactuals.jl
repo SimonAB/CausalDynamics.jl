@@ -122,7 +122,7 @@ result.counterfactual[3] # 19.7
 ```
 """
 function compute_counterfactual(scm::GraphSCM, intervention::DoIntervention,
-                                 exogenous_values::Dict{Int, T}) where T
+                                 exogenous_values::AbstractDict{Int})
     factual = simulate_scm(scm, exogenous_values)
     scm_cf = counterfactual_graph(scm, intervention)
     counterfactual = simulate_scm(scm_cf, exogenous_values)

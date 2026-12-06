@@ -95,36 +95,66 @@ scm_do = intervene(scm, Do(:X => 5.0))
 # References
 - Pearl, J. (2009). *Causality*, Chapter 1.3 and Chapter 3.2
 """
+function _apply_do!(
+    graph::Graphs.DiGraph,
+    equations::Dict{Int, Function},
+    scm::GraphSCM,
+    var,
+    val,
+)
+    node = _resolve_node(scm, var)
+    for parent in collect(Graphs.inneighbors(graph, node))
+        Graphs.rem_edge!(graph, parent, node)
+    end
+    equations[node] = (args...) -> val
+    return nothing
+end
+
+function _apply_intervention!(
+    graph::Graphs.DiGraph,
+    equations::Dict{Int, Function},
+    scm::GraphSCM,
+    intervention::DoIntervention,
+)
+    return _apply_do!(graph, equations, scm, intervention.variable, intervention.value)
+end
+
+function _apply_intervention!(
+    graph::Graphs.DiGraph,
+    equations::Dict{Int, Function},
+    scm::GraphSCM,
+    intervention::SetState,
+)
+    intervention.interval === :all ||
+        throw(ArgumentError("GraphSCM state surgery requires interval=:all"))
+    return _apply_do!(graph, equations, scm, intervention.target, intervention.value)
+end
+
+function _apply_intervention!(
+    graph::Graphs.DiGraph,
+    equations::Dict{Int, Function},
+    scm::GraphSCM,
+    intervention::Union{Simultaneous, Sequential},
+)
+    for child in intervention.interventions
+        _apply_intervention!(graph, equations, scm, child)
+    end
+    return nothing
+end
+
+function _apply_intervention!(
+    ::Graphs.DiGraph,
+    ::Dict{Int, Function},
+    ::GraphSCM,
+    intervention::AbstractTypedIntervention,
+)
+    throw(ArgumentError("$(intervention_kind(intervention)) interventions are not implemented for GraphSCM"))
+end
+
 function apply_intervention(scm::GraphSCM, intervention::DoIntervention)
-    var = intervention.variable
-    val = intervention.value
-
-    # Resolve variable to node index (integer or Symbol name from `@scm` / `names`)
-    node = if var isa Int
-        var
-    elseif var isa Symbol
-        variable_index(scm, var)
-    else
-        throw(ArgumentError(
-            "GraphSCM interventions require an Int index or a Symbol variable name, got $(typeof(var))."
-        ))
-    end
-
-    if node < 1 || node > nv(scm.graph)
-        throw(ArgumentError("Intervention node $node is out of range [1, $(nv(scm.graph))]."))
-    end
-
-    # Create mutilated graph: remove all incoming edges to the intervened node
     new_graph = copy(scm.graph)
-    parents_to_remove = collect(Graphs.inneighbors(new_graph, node))
-    for parent in parents_to_remove
-        Graphs.rem_edge!(new_graph, parent, node)
-    end
-
-    # Create new equations: replace the intervened variable's equation with a constant
     new_equations = copy(scm.equations)
-    new_equations[node] = (args...) -> val
-
+    _apply_intervention!(new_graph, new_equations, scm, intervention)
     return GraphSCM(new_graph, new_equations, scm.exogenous, scm.names)
 end
 
@@ -140,51 +170,85 @@ Apply multiple simultaneous interventions to a GraphSCM.
 # Returns
 - `GraphSCM`: New SCM with all interventions applied
 """
-function apply_intervention(scm::GraphSCM, interventions::Vector{DoIntervention})
-    result = scm
+function apply_intervention(scm::GraphSCM, interventions::AbstractVector{DoIntervention})
+    new_graph = copy(scm.graph)
+    new_equations = copy(scm.equations)
     for intervention in interventions
-        result = apply_intervention(result, intervention)
+        _apply_intervention!(new_graph, new_equations, scm, intervention)
     end
-    return result
+    return GraphSCM(new_graph, new_equations, scm.exogenous, scm.names)
 end
 
-"""Apply a typed state intervention through the canonical model-surgery entry point."""
-function apply_intervention(scm::GraphSCM, intervention::SetState)
-    intervention.interval === :all || throw(ArgumentError("GraphSCM state surgery requires interval=:all"))
-    return apply_intervention(scm, DoIntervention(intervention.target, intervention.value))
+"""Apply a typed intervention (`SetState`, `Simultaneous`, `Sequential`, …) to a `GraphSCM`."""
+function apply_intervention(scm::GraphSCM, intervention::AbstractTypedIntervention)
+    new_graph = copy(scm.graph)
+    new_equations = copy(scm.equations)
+    _apply_intervention!(new_graph, new_equations, scm, intervention)
+    return GraphSCM(new_graph, new_equations, scm.exogenous, scm.names)
 end
 
-"""Apply a simultaneous typed intervention to a GraphSCM."""
-function apply_intervention(scm::GraphSCM, intervention::Simultaneous)
-    result = scm
-    for child in intervention.interventions
-        result = apply_intervention(result, child)
+@inline function _eval_node(eq, vals, parents::AbstractVector{Int}, u)
+    k = length(parents)
+    if k == 0
+        return eq(u)
+    elseif k == 1
+        return eq(vals[parents[1]], u)
+    elseif k == 2
+        return eq(vals[parents[1]], vals[parents[2]], u)
+    elseif k == 3
+        return eq(vals[parents[1]], vals[parents[2]], vals[parents[3]], u)
+    else
+        args = Vector{Any}(undef, k + 1)
+        @inbounds for i in 1:k
+            args[i] = vals[parents[i]]
+        end
+        args[k + 1] = u
+        return eq(args...)
     end
-    return result
 end
 
-"""Apply a sequential typed intervention to a GraphSCM, in declared order."""
-function apply_intervention(scm::GraphSCM, intervention::Sequential)
-    result = scm
-    for child in intervention.interventions
-        result = apply_intervention(result, child)
+function _sorted_inneighbors(g::Graphs.DiGraph, node::Int)
+    nbrs = Graphs.inneighbors(g, node)
+    return issorted(nbrs) ? nbrs : sort(nbrs)
+end
+
+function _prepare_simulation_plan(scm::GraphSCM)
+    g = scm.graph
+    n_nodes = Graphs.nv(g)
+    topo_order = Graphs.topological_sort(g)
+    parent_lists = Vector{Vector{Int}}(undef, n_nodes)
+    eqs = Vector{Union{Nothing, Function}}(undef, n_nodes)
+    for node in 1:n_nodes
+        nbrs = Graphs.inneighbors(g, node)
+        parent_lists[node] = issorted(nbrs) ? copy(nbrs) : sort(nbrs)
+        eqs[node] = get(scm.equations, node, nothing)
     end
-    return result
+    return (; n_nodes, topo_order, parent_lists, eqs)
 end
 
-function apply_intervention(::GraphSCM, intervention::AbstractTypedIntervention)
-    throw(ArgumentError("$(intervention_kind(intervention)) interventions are not implemented for GraphSCM"))
+function _simulate_into!(
+    workspace::Vector{Any},
+    plan,
+    noise::AbstractVector,
+)
+    for node in plan.topo_order
+        eq = plan.eqs[node]
+        u = noise[node]
+        workspace[node] = eq === nothing ? u :
+            _eval_node(eq, workspace, plan.parent_lists[node], u)
+    end
+    return workspace
 end
 
 """
-    simulate_scm(scm::GraphSCM, exogenous_values::Dict{Int, <:Any})
+    simulate_scm(scm::GraphSCM, exogenous_values::AbstractDict{Int})
 
 Simulate an SCM forward given exogenous noise values, producing endogenous
 variable values in topological order.
 
 # Arguments
 - `scm::GraphSCM`: Structural Causal Model
-- `exogenous_values::Dict{Int, <:Any}`: Dictionary mapping node indices to exogenous noise values
+- `exogenous_values::AbstractDict{Int}`: Dictionary mapping node indices to exogenous noise values
 
 # Returns
 - `Dict{Int, Any}`: Dictionary mapping each node to its computed value
@@ -219,46 +283,49 @@ values = simulate_scm(scm, U)
 - `exogenous_values` fixes exogenous noise `U` for this unit (creative advance held constant)
 - Returned endogenous values are the settled outcomes each node contributes to its descendants
 """
-function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Int, T}) where T
+function simulate_scm(scm::GraphSCM, exogenous_values::AbstractDict{Int})
     g = scm.graph
-
-    # Topological sort for evaluation order
     topo_order = Graphs.topological_sort(g)
-
     values = Dict{Int, Any}()
+    sizehint!(values, Graphs.nv(g))
 
     for node in topo_order
-        parents = sort(collect(Graphs.inneighbors(g, node)))
-        parent_vals = [values[p] for p in parents]
+        parents = _sorted_inneighbors(g, node)
         u = get(exogenous_values, node, 0.0)
-
-        if haskey(scm.equations, node)
-            eq = scm.equations[node]
-            # Parent values then exogenous draw. `invokelatest` allows equations
-            # compiled by `@scm` (via `Core.eval`) to run in the same world age.
-            args = vcat(parent_vals, [u])
-            values[node] = Base.invokelatest(eq, args...)
-        else
-            # No equation defined — use exogenous value directly
-            values[node] = u
-        end
+        eq = get(scm.equations, node, nothing)
+        values[node] = eq === nothing ? u : _eval_node(eq, values, parents, u)
     end
 
     return values
 end
 
 """
-    simulate_scm(scm::GraphSCM, exogenous_values::Dict{Symbol, <:Any})
+    simulate_scm(scm::GraphSCM, exogenous_values::AbstractDict{Symbol})
 
 Simulate using named exogenous draws keyed by [`GraphSCM`](@ref).`names`
 (as produced by [`@scm`](@ref)). Returns `Dict{Symbol, Any}`.
 """
-function simulate_scm(scm::GraphSCM, exogenous_values::Dict{Symbol, T}) where T
-    by_index = Dict{Int, Any}(
-        variable_index(scm, name) => value for (name, value) in exogenous_values
-    )
-    values = simulate_scm(scm, by_index)
-    return Dict{Symbol, Any}(scm.names[i] => values[i] for i in keys(values))
+function simulate_scm(scm::GraphSCM, exogenous_values::AbstractDict{Symbol})
+    g = scm.graph
+    n_nodes = Graphs.nv(g)
+    noise = Vector{Any}(undef, n_nodes)
+    fill!(noise, 0.0)
+    for (name, value) in exogenous_values
+        noise[variable_index(scm, name)] = value
+    end
+    workspace = Vector{Any}(undef, n_nodes)
+    for node in Graphs.topological_sort(g)
+        eq = get(scm.equations, node, nothing)
+        u = noise[node]
+        workspace[node] = eq === nothing ? u :
+            _eval_node(eq, workspace, _sorted_inneighbors(g, node), u)
+    end
+    out = Dict{Symbol, Any}()
+    sizehint!(out, n_nodes)
+    for i in 1:n_nodes
+        out[scm.names[i]] = workspace[i]
+    end
+    return out
 end
 
 export DoIntervention, apply_intervention, do_intervention, simulate_scm

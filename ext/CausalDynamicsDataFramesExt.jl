@@ -1,7 +1,7 @@
 module CausalDynamicsDataFramesExt
 
 using CausalDynamics
-using CausalDynamics: GraphSCM, simulate_scm
+using CausalDynamics: GraphSCM, _simulate_scm_columns
 using DataFrames
 using Random
 
@@ -17,7 +17,8 @@ df = rand(scm, 500; rng = StableRNG(1))
 ```
 """
 function Random.rand(scm::GraphSCM, n::Integer; rng::AbstractRNG = Random.default_rng())
-    return DataFrame(simulate_scm(scm, n; rng))
+    cols = _simulate_scm_columns(scm, n; rng)
+    return DataFrame(cols, scm.names; copycols = false)
 end
 
 """

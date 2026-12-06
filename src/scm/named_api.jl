@@ -42,33 +42,6 @@ function _do_intervention(d::Do)
     return do_intervention(d.variable, d.value)
 end
 
-"""
-    _resolve_node(scm::GraphSCM, name) -> Int
-
-Resolve a variable name (`Symbol`) or integer index to a node index.
-"""
-function _resolve_node(scm::GraphSCM, name::Symbol)
-    return variable_index(scm, name)
-end
-
-function _resolve_node(scm::GraphSCM, name::Integer)
-    idx = Int(name)
-    1 <= idx <= Graphs.nv(scm.graph) ||
-        throw(ArgumentError("Node index $idx out of range 1:$(Graphs.nv(scm.graph))."))
-    return idx
-end
-
-function _resolve_nodes(scm::GraphSCM, names)
-    if names isa Symbol || names isa Integer
-        return Set{Int}([_resolve_node(scm, names)])
-    elseif names === nothing || (names isa Tuple && isempty(names)) ||
-           (names isa AbstractVector && isempty(names))
-        return Set{Int}()
-    else
-        return Set{Int}(_resolve_node(scm, name) for name in names)
-    end
-end
-
 function _name_set(scm::GraphSCM, indices::Set{<:Integer})
     return Set{Symbol}(scm.names[i] for i in indices)
 end
@@ -77,11 +50,11 @@ function _name_set(::GraphSCM, ::Nothing)
     return nothing
 end
 
-function _as_named_dict(scm::GraphSCM, values::Dict{Int})
+function _as_named_dict(scm::GraphSCM, values::AbstractDict{Int})
     return Dict{Symbol, Any}(scm.names[i] => values[i] for i in keys(values))
 end
 
-function _exogenous_by_index(scm::GraphSCM, U::Dict{Symbol})
+function _exogenous_by_index(scm::GraphSCM, U::AbstractDict{Symbol})
     return Dict{Int, Any}(variable_index(scm, name) => value for (name, value) in U)
 end
 
@@ -135,34 +108,31 @@ function find_backdoor_paths(scm::GraphSCM, X::Symbol, Y::Symbol; kwargs...)
     )
 end
 
-"""
-    intervene(scm::GraphSCM, d::Do)
-    intervene(scm::GraphSCM, ds::Do...)
-    intervene(scm::GraphSCM, pair::Pair{Symbol, <:Any})
+const _SCMInterventionArg = Union{Do, Pair{Symbol}, DoIntervention, AbstractTypedIntervention}
 
-Apply one or more named [`Do`](@ref) interventions. Prefer `Do(...)` for a
-consistent token with plots and counterfactuals; a `Pair` is sugar for `Do(pair)`.
+_as_scm_intervention(d::Do) = _do_intervention(d)
+_as_scm_intervention(pair::Pair{Symbol}) = _do_intervention(Do(pair))
+_as_scm_intervention(intervention::Union{DoIntervention, AbstractTypedIntervention}) = intervention
+
+"""
+    intervene(scm::GraphSCM, interventions...)
+
+Apply one or more interventions (`Do(...)`, `Symbol => value` pairs, `DoIntervention`,
+or `AbstractTypedIntervention`) to a [`GraphSCM`](@ref), copying the underlying graph
+and equations once. Prefer `Do(...)` for a consistent token with plots and counterfactuals.
 
 ```julia
 scm_do = intervene(scm, Do(:H => 2.0))
 ```
 """
-function intervene(scm::GraphSCM, d::Do)
-    return apply_intervention(scm, _do_intervention(d))
-end
-
-function intervene(scm::GraphSCM, ds::Do...)
-    isempty(ds) && return scm
-    interventions = [_do_intervention(d) for d in ds]
-    return apply_intervention(scm, interventions)
-end
-
-function intervene(scm::GraphSCM, pair::Pair{Symbol, <:Any})
-    return intervene(scm, Do(pair))
-end
-
-function intervene(scm::GraphSCM, pairs::Pair{Symbol, <:Any}...)
-    return intervene(scm, (Do(pair) for pair in pairs)...)
+function intervene(scm::GraphSCM, interventions::_SCMInterventionArg...)
+    isempty(interventions) && return scm
+    new_graph = copy(scm.graph)
+    new_equations = copy(scm.equations)
+    for item in interventions
+        _apply_intervention!(new_graph, new_equations, scm, _as_scm_intervention(item))
+    end
+    return GraphSCM(new_graph, new_equations, scm.exogenous, scm.names)
 end
 
 """
@@ -174,37 +144,101 @@ Returns `Vector{Dict{Symbol,Any}}`. With DataFrames loaded, prefer
 """
 function simulate_scm(scm::GraphSCM, n::Integer; rng::AbstractRNG = Random.default_rng())
     n >= 0 || throw(ArgumentError("n must be non-negative, got $n."))
-    return [
-        simulate_scm(scm, Dict{Symbol, Any}(name => randn(rng) for name in scm.names))
-        for _ in 1:n
-    ]
+    plan = _prepare_simulation_plan(scm)
+    n_nodes = plan.n_nodes
+    names = scm.names
+    workspace = Vector{Any}(undef, n_nodes)
+    noise = Vector{Float64}(undef, n_nodes)
+    draws = Vector{Dict{Symbol, Any}}(undef, n)
+
+    for row in 1:n
+        for i in 1:n_nodes
+            noise[i] = randn(rng)
+        end
+        _simulate_into!(workspace, plan, noise)
+        draw = Dict{Symbol, Any}()
+        sizehint!(draw, n_nodes)
+        for i in 1:n_nodes
+            draw[names[i]] = workspace[i]
+        end
+        draws[row] = draw
+    end
+    return draws
+end
+
+function _widen_column(col::AbstractVector, row::Int, n::Int, val)
+    widened = Vector{Any}(undef, n)
+    copyto!(widened, 1, col, 1, row - 1)
+    widened[row] = val
+    return widened
+end
+
+function _simulate_scm_columns(
+    scm::GraphSCM,
+    n::Integer;
+    rng::AbstractRNG = Random.default_rng(),
+)
+    n >= 0 || throw(ArgumentError("n must be non-negative, got $n."))
+    plan = _prepare_simulation_plan(scm)
+    n_nodes = plan.n_nodes
+    n == 0 && return AbstractVector[Float64[] for _ in 1:n_nodes]
+
+    n_int = Int(n)
+    workspace = Vector{Any}(undef, n_nodes)
+    noise = Vector{Float64}(undef, n_nodes)
+
+    for i in 1:n_nodes
+        noise[i] = randn(rng)
+    end
+    _simulate_into!(workspace, plan, noise)
+
+    cols = Vector{AbstractVector}(undef, n_nodes)
+    for i in 1:n_nodes
+        val = workspace[i]
+        col = Vector{typeof(val)}(undef, n_int)
+        col[1] = val
+        cols[i] = col
+    end
+
+    for row in 2:n_int
+        for i in 1:n_nodes
+            noise[i] = randn(rng)
+        end
+        _simulate_into!(workspace, plan, noise)
+        for i in 1:n_nodes
+            val = workspace[i]
+            col = cols[i]
+            if val isa eltype(col)
+                col[row] = val
+            else
+                cols[i] = _widen_column(col, row, n_int, val)
+            end
+        end
+    end
+
+    return cols
 end
 
 """
     compute_counterfactual(scm, d::Do, U)
     compute_counterfactual(scm, pair::Pair{Symbol,<:Any}, U)
 
-Named counterfactual under exogenous draws `U` (`Dict{Symbol}` or `NamedTuple`).
+Named counterfactual under exogenous draws `U` (`AbstractDict{Symbol}` or `NamedTuple`).
 Prefer [`Do`](@ref); a `Pair` is sugar for `Do(pair)`. Returns
 `(factual=Dict{Symbol}, counterfactual=Dict{Symbol})`.
 """
 function compute_counterfactual(
     scm::GraphSCM,
     d::Do,
-    U::Union{Dict{Symbol}, NamedTuple},
+    U::Union{AbstractDict{Symbol}, NamedTuple},
 )
-    by_index = _exogenous_by_index(scm, U)
-    result = compute_counterfactual(scm, _do_intervention(d), by_index)
-    return (
-        factual = _as_named_dict(scm, result.factual),
-        counterfactual = _as_named_dict(scm, result.counterfactual),
-    )
+    return compute_counterfactual(scm, _do_intervention(d), U)
 end
 
 function compute_counterfactual(
     scm::GraphSCM,
-    pair::Pair{Symbol, <:Any},
-    U::Union{Dict{Symbol}, NamedTuple},
+    pair::Pair{Symbol},
+    U::Union{AbstractDict{Symbol}, NamedTuple},
 )
     return compute_counterfactual(scm, Do(pair), U)
 end
@@ -212,7 +246,7 @@ end
 function compute_counterfactual(
     scm::GraphSCM,
     intervention::DoIntervention,
-    U::Union{Dict{Symbol}, NamedTuple},
+    U::Union{AbstractDict{Symbol}, NamedTuple},
 )
     by_index = _exogenous_by_index(scm, U)
     result = compute_counterfactual(scm, intervention, by_index)

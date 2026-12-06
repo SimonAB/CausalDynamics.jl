@@ -86,7 +86,7 @@ struct GraphSCM <: AbstractSCM
         names::Union{Nothing, AbstractVector{Symbol}} = nothing,
     )
         n = Graphs.nv(graph)
-        resolved = names === nothing ? Symbol[Symbol(:v, i) for i in 1:n] : Symbol[names...]
+        resolved = names === nothing ? Symbol[Symbol(:v, i) for i in 1:n] : collect(Symbol, names)
         length(resolved) == n ||
             throw(ArgumentError("Expected $n variable names for a graph with $n nodes, got $(length(resolved))."))
         allunique(resolved) || throw(ArgumentError("GraphSCM variable names must be unique."))
@@ -105,6 +105,37 @@ function variable_index(scm::GraphSCM, name::Symbol)
     idx = findfirst(==(name), scm.names)
     idx === nothing && throw(ArgumentError("Unknown SCM variable $(repr(name)). Known names: $(scm.names)."))
     return idx
+end
+
+"""
+    _resolve_node(scm::GraphSCM, name) -> Int
+
+Resolve a variable name (`Symbol`) or integer index to a node index.
+"""
+_resolve_node(scm::GraphSCM, name::Symbol) = variable_index(scm, name)
+
+function _resolve_node(scm::GraphSCM, node::Integer)
+    idx = Int(node)
+    1 <= idx <= Graphs.nv(scm.graph) ||
+        throw(ArgumentError("Node index $idx out of range 1:$(Graphs.nv(scm.graph))."))
+    return idx
+end
+
+function _resolve_node(::GraphSCM, other)
+    throw(ArgumentError(
+        "GraphSCM nodes require an Int index or a Symbol variable name, got $(typeof(other)).",
+    ))
+end
+
+_resolve_nodes(scm::GraphSCM, name::Symbol) = Set{Int}((_resolve_node(scm, name),))
+_resolve_nodes(scm::GraphSCM, node::Integer) = Set{Int}((_resolve_node(scm, node),))
+_resolve_nodes(::GraphSCM, ::Nothing) = Set{Int}()
+function _resolve_nodes(scm::GraphSCM, names)
+    out = Set{Int}()
+    for name in names
+        push!(out, _resolve_node(scm, name))
+    end
+    return out
 end
 
 """

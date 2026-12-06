@@ -13,7 +13,8 @@ using CausalDynamics: CausalDynamics,
     backdoor_adjustment_set,
     d_separated,
     is_backdoor_adjustable,
-    variable_index,
+    _resolve_node,
+    _resolve_nodes,
     IdentificationResult,
     TotalEffectQuery,
     MediationQuery,
@@ -295,21 +296,6 @@ function _scm_labels(scm::GraphSCM)
     return String.(scm.names)
 end
 
-function _resolve_scm_node(scm::GraphSCM, name::Symbol)
-    return variable_index(scm, name)
-end
-
-function _resolve_scm_set(scm::GraphSCM, names)
-    if names isa Symbol
-        return Set{Int}([_resolve_scm_node(scm, names)])
-    elseif names === nothing || (names isa Tuple && isempty(names)) ||
-           (names isa AbstractVector && isempty(names))
-        return Set{Int}()
-    else
-        return Set{Int}(_resolve_scm_node(scm, name) for name in names)
-    end
-end
-
 function _state_bundle(state::DAGState)
     (; graph, id_to_idx) = derive_graph(state)
     labels = [node_state(state, id).label for id in state.semantics.order]
@@ -322,15 +308,14 @@ function _resolve_state_node(id_to_idx, name::Symbol)
     return id_to_idx[id]
 end
 
+_resolve_state_set(id_to_idx, name::Symbol) = Set{Int}((_resolve_state_node(id_to_idx, name),))
+_resolve_state_set(::Any, ::Nothing) = Set{Int}()
 function _resolve_state_set(id_to_idx, names)
-    if names isa Symbol
-        return Set{Int}([_resolve_state_node(id_to_idx, names)])
-    elseif names === nothing || (names isa Tuple && isempty(names)) ||
-           (names isa AbstractVector && isempty(names))
-        return Set{Int}()
-    else
-        return Set{Int}(_resolve_state_node(id_to_idx, name) for name in names)
+    out = Set{Int}()
+    for name in names
+        push!(out, _resolve_state_node(id_to_idx, name))
     end
+    return out
 end
 
 function _state_name_set(labels, indices::Set{<:Integer})
@@ -366,11 +351,11 @@ function DAGMakie.dagplot_dsep(
     z = ();
     kwargs...,
 )
-    xi, yi = _resolve_scm_node(scm, x), _resolve_scm_node(scm, y)
-    zset = _resolve_scm_set(scm, z)
+    xi, yi = _resolve_node(scm, x), _resolve_node(scm, y)
+    zset = _resolve_nodes(scm, z)
     return dagplot_dsep(
         scm.graph, xi, yi, zset;
-        separated = d_separated(scm, x, y, z),
+        separated = d_separated(scm.graph, Set{Int}((xi,)), Set{Int}((yi,)), zset),
         labels = _scm_labels(scm),
         kwargs...,
     )
@@ -388,10 +373,13 @@ function DAGMakie.dagplot_backdoor(
     adjustment = nothing,
     kwargs...,
 )
-    xi, yi = _resolve_scm_node(scm, x), _resolve_scm_node(scm, y)
-    adj_syms = adjustment === nothing ? backdoor_adjustment_set(scm, x, y) : adjustment
-    adj_idx = adj_syms === nothing ? Set{Int}() :
-        Set{Int}(_resolve_scm_node(scm, name) for name in adj_syms)
+    xi, yi = _resolve_node(scm, x), _resolve_node(scm, y)
+    adj_idx = if adjustment === nothing
+        adj = backdoor_adjustment_set(scm.graph, xi, yi)
+        adj === nothing ? Set{Int}() : Set{Int}(adj)
+    else
+        _resolve_nodes(scm, adjustment)
+    end
     return dagplot_backdoor(
         scm.graph, xi, yi;
         adjustment = adj_idx,
@@ -524,10 +512,28 @@ function DAGMakie.dagplot_dsep(state::DAGState, x::Symbol, y::Symbol, z = (); kw
     zset = _resolve_state_set(id_to_idx, z)
     return dagplot_dsep(
         graph, xi, yi, zset;
-        separated = d_separated(state, x, y, z),
+        separated = d_separated(graph, Set{Int}((xi,)), Set{Int}((yi,)), zset),
         labels = labels,
         kwargs...,
     )
+end
+
+function _dagplot_backdoor_resolved(
+    graph,
+    labels,
+    id_to_idx,
+    xi::Int,
+    yi::Int,
+    adjustment;
+    kwargs...,
+)
+    adj_idx = if adjustment === nothing
+        adj = backdoor_adjustment_set(graph, xi, yi)
+        adj === nothing ? Set{Int}() : Set{Int}(adj)
+    else
+        _resolve_state_set(id_to_idx, adjustment)
+    end
+    return dagplot_backdoor(graph, xi, yi; adjustment = adj_idx, labels = labels, kwargs...)
 end
 
 """
@@ -538,19 +544,13 @@ function DAGMakie.dagplot_backdoor(state::DAGState, x::Symbol, y::Symbol; adjust
     graph, labels, id_to_idx = _state_bundle(state)
     xi = _resolve_state_node(id_to_idx, x)
     yi = _resolve_state_node(id_to_idx, y)
-    adj_syms = adjustment === nothing ? backdoor_adjustment_set(state, x, y) : adjustment
-    adj_idx = adj_syms === nothing ? Set{Int}() :
-        Set{Int}(_resolve_state_node(id_to_idx, name) for name in adj_syms)
-    return dagplot_backdoor(graph, xi, yi; adjustment = adj_idx, labels = labels, kwargs...)
+    return _dagplot_backdoor_resolved(graph, labels, id_to_idx, xi, yi, adjustment; kwargs...)
 end
 
 function DAGMakie.dagplot_backdoor(state::DAGState; adjustment = nothing, kwargs...)
     graph, labels, id_to_idx = _state_bundle(state)
     xi, yi = _query_exposure_outcome(state, id_to_idx)
-    adj_syms = adjustment === nothing ? backdoor_adjustment_set(state) : adjustment
-    adj_idx = adj_syms === nothing ? Set{Int}() :
-        Set{Int}(_resolve_state_node(id_to_idx, name) for name in adj_syms)
-    return dagplot_backdoor(graph, xi, yi; adjustment = adj_idx, labels = labels, kwargs...)
+    return _dagplot_backdoor_resolved(graph, labels, id_to_idx, xi, yi, adjustment; kwargs...)
 end
 
 """

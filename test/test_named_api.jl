@@ -33,6 +33,13 @@ using Test
     @test vals[:H] == 2.0
     @test intervene(scm, :H => 2.0).names == scm_do.names
 
+    scm_multi = intervene(scm, Do(:R => 1.0), :H => 2.0, SetState(:S, 3.0))
+    @test !Graphs.has_edge(scm_multi.graph, 1, 2)
+    @test !Graphs.has_edge(scm_multi.graph, 1, 3)
+    @test !Graphs.has_edge(scm_multi.graph, 2, 3)
+    @test simulate_scm(scm_multi, Dict(:R => 0.0, :H => 0.0, :S => 0.0)) ==
+          Dict(:R => 1.0, :H => 2.0, :S => 3.0)
+
     draws = simulate_scm(scm, 25; rng = StableRNG(7))
     @test length(draws) == 25
     @test draws[1] isa Dict{Symbol, Any}
@@ -42,6 +49,8 @@ using Test
     @test df isa DataFrame
     @test nrow(df) == 40
     @test Set(Symbol.(names(df))) == Set([:R, :H, :S])
+    @test all(col -> eltype(col) === Float64, eachcol(df))
+    @test size(rand(scm, 0; rng = StableRNG(11))) == (0, 3)
 
     # Exogenous draws (abduced), not observational outcomes.
     U = (R = 0.5, H = 0.75, S = 0.75)

@@ -56,6 +56,25 @@ using Test
     @test cf[:H] == 2.0
     @test cf[:S] ≈ 0.8
 
+    @testset "Caller scope, broadcasting, kwargs, and local bindings" begin
+        local_model = let α = 2.0
+            scale_shift(x; a = 1.0) = a * x + 0.5
+            @scm begin
+                X := u
+                Y := α * sin.(X) + scale_shift(X; a = 3.0) + u
+                Z := (let X = 1.0; X end) + sum(k for k in 1:2) + map(v -> v + 1, [0])[1] + u
+            end
+        end
+        @test Graphs.has_edge(local_model.graph, 1, 2)
+        @test !Graphs.has_edge(local_model.graph, 1, 3)
+        @test !Graphs.has_edge(local_model.graph, 2, 3)
+
+        vals = simulate_scm(local_model, Dict(:X => 0.5, :Y => 0.25, :Z => -0.5))
+        @test vals[:X] == 0.5
+        @test vals[:Y] ≈ 2.0 * sin(0.5) + (3.0 * 0.5 + 0.5) + 0.25
+        @test vals[:Z] ≈ 1.0 + 3.0 + 1.0 - 0.5
+    end
+
     @testset "Reject malformed assignments" begin
         @test_throws ArgumentError @macroexpand(@scm begin
             X = u
@@ -64,6 +83,16 @@ using Test
             X := u
             X := 2u
         end)
+        @test_throws ArgumentError @macroexpand(@scm begin
+            X := X + u
+        end)
+        @test_throws ArgumentError @macroexpand(@scm begin
+            X := Y + u
+            Y := X + u
+        end)
+        @test_throws ArgumentError @eval @scm begin
+            X := nonexistent_var_xyz + u
+        end
         @test_throws ArgumentError CausalDynamics._authored_scm([:X], [:(Y + u)])
         @test_throws ArgumentError CausalDynamics._authored_scm([:X, :Y], [:(Y + u), :(X + u)])
     end
