@@ -17,6 +17,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.7.1] - 2026-12-06
+
+### Changed
+
+- `@scm` compiles structural equations as caller-scope closures at macro-expansion
+  time (removing runtime `Core.eval` and `Base.invokelatest`), supporting local
+  variables/functions, dot-calls (`sin.(X)`), keyword arguments, and local bindings.
+- `simulate_scm` and `DataFrames.rand(scm, n)` precompute topological order and
+  parent lists once per batch, use small-arity node evaluation, and populate typed
+  `DataFrame` columns directly.
+- Unified `intervene` across `Do`, `Pair`, `DoIntervention`, and typed
+  interventions with single-copy multi-target surgery and multiple-dispatch node
+  resolution; removed duplicated helpers and redundant `derive_graph` calls in
+  `CausalDynamicsDAGMakieExt`.
+
 ## [0.7.0] - 2026-12-05
 
 ### Added
