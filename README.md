@@ -6,7 +6,7 @@
 [![Code Style: Blue](https://img.shields.io/badge/code%20style-blue-4495d1.svg)](https://github.com/invenia/BlueStyle)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-This package is part of the [CDCS Julia package set](https://github.com/SimonAB/causal-dynamics-book/tree/main/packages). An early draft of [*Causal Dynamics of Complex Systems*](https://simonab.github.io/causal-dynamics-book/) uses the packages as a pedagogical implementation.
+Part of the [Causal Dynamics of Complex Systems (CDCS)](https://simonab.github.io/cdcs/) Julia package ecosystem. An early draft of [*Causal Dynamics of Complex Systems*](https://simonab.github.io/causal-dynamics-book/) uses the packages as a pedagogical implementation.
 
 CausalDynamics brings together published methods for causal identification and structural modelling. The algorithms are implemented directly in Julia from their mathematical specifications. See [Related literature and software](#related-literature-and-software) for the original papers and companion tools.
 
@@ -154,7 +154,6 @@ Each case study verifies numerical parity against an upstream reference implemen
 |---|---|---|---|
 | **Sugihara et al. (2012)**, *Science* ([doi:10.1126/science.1227079](https://doi.org/10.1126/science.1227079)) | Max `\|C++ − Julia\|` `5.27e-16` (seq.) and `5.55e-17` (random) vs `cppEDM` v1.15.4; `2.59–2.87×` faster (1 thread) | Matched `n = 320` direct-coupling vs shared-driver models (factual `\|Δ\| ≤ 4.44e-16`; identical Granger & CCM) diverge under `do(X_160 += 1)` (`0.560` vs `0.000` lag-1) | [Case Studies](https://simonab.github.io/CausalDynamics.jl/dev/showcases/#sugihara) |
 | **Miguel & Kremer (2004)**, *Econometrica* ([doi:10.1111/j.1468-0262.2004.00481.x](https://doi.org/10.1111/j.1468-0262.2004.00481.x)); audit Aiken et al. (2015) ([doi:10.1093/ije/dyv127](https://doi.org/10.1093/ije/dyv127)) | Max `\|R − Julia\|` `1.45e-13` (coef) / `1.27e-14` (WCB SE) on `N = 56,496` Table IX; `2.53×` WLS+HC1, `23.85×` (1t) / `29.56×` (20t) 999-draw WCB vs R 4.6.1 | 5-year, 2,000-draw paired trajectories: single pulse rebounds `+9.66 pp` by Year 5; coordinated biannual MDA cuts prevalence `−39.42 pp` vs `−7.41 pp` local annual | [Case Studies](https://simonab.github.io/CausalDynamics.jl/dev/showcases/#miguel-kremer) |
-| **Bracho-Estévanez et al. (2026)**, *J. Ecol.* ([doi:10.1111/1365-2745.70483](https://doi.org/10.1111/1365-2745.70483)) | Exact count parity (`10,705` future / `6,558` new / `1,149` reached across `685,926` cells) and 7 timing tests; `23.3×` kernel speedup (`0.420` vs `9.79 ms` in R 4.6.1) | Delaying ingestion by 1 step across `8,936` eligible draws raises off-stopover deposition from `45.8%` to `60.8%` (`+14.97 ± 0.42 pp`) | [Case Studies](https://simonab.github.io/CausalDynamics.jl/dev/showcases/#bracho-estevanez) |
 
 ## Integrations
 

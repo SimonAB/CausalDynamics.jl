@@ -31,17 +31,3 @@ This study reproduces the updated 2014 Table IX school-participation regressions
 ![Five-year paired shared-U counterfactual trajectories across five MDA schedules](assets/showcases/miguel_kremer_cdm_trajectories.png)
 
 Reproducible scripts live in [`scripts/showcases/miguel_kremer`](https://github.com/SimonAB/causal-dynamics-book/tree/main/scripts/showcases/miguel_kremer) in the CDCS repository.
-
-## [Bracho-Estévanez et al. (2026) — Migratory seed dispersal in song thrushes](@id bracho-estevanez)
-
-*Primary paper:* Bracho-Estévanez, C. A., González-Moreno, P., Onrubia, A., Rösner, S., Morales, J. M., & González-Varo, J. P. (2026). Migrant frugivorous birds assist plants in tracking climate change: a first spatially explicit approach. *Journal of Ecology*, 114(11), e70483. [doi:10.1111/1365-2745.70483](https://doi.org/10.1111/1365-2745.70483). *Movement and retention study:* Bracho-Estévanez et al. (2025), *Proceedings of the Royal Society B*, 292(2059), 20251545, [doi:10.1098/rspb.2025.1545](https://doi.org/10.1098/rspb.2025.1545). *Archived data:* Figshare v1, [doi:10.6084/m9.figshare.31190359.v1](https://doi.org/10.6084/m9.figshare.31190359.v1).
-
-This study reproduces the *Smilax aspera* SSP5-8.5 range-filling calculation (without land-cover sensitivity) on `685,926` aligned WGS84 raster cells, checks the archived seed-timing equations on seven explicit test cases, and models ingestion-timing counterfactuals across flight and multi-year establishment.
-
-- **Numerical parity:** On the same aligned arrays, R 4.6.1 and Julia 1.13.4 yield identical counts (`10,705` future-suitable, `6,558` newly suitable, `1,149` reached cells) and identical percentages under both denominators (`17.5206%` over newly suitable cells as in archived script 6; `10.7333%` over all future-suitable cells as described in the manuscript). An unresolved 124-cell difference persists between this local `raster`/`terra` replay (`1,149` reached) and the archived species CSV (`15.6298%`, implying `1,025` reached cells). All seven explicit seed-timing test cases agree exactly.
-- **Warmed benchmarks (arm64, 31 runs on aligned arrays):** Single-threaded Julia 1.13.4 evaluated the classification and reduction kernel in `0.420 ms` (IQR `0.413–0.450 ms`) versus `9.79 ms` (IQR `9.68–10.93 ms`) in R 4.6.1, a `23.3×` speedup on the reduction step (R's separate GIS projection and resampling stage took `4.38 s`).
-- **Dynamical extension (`DiscreteTimeCDM`):** Across `20,000` paired draws on a 60 km flight leg (`15 km` per step), `8,936` draws met the stopover eligibility rule; delaying ingestion from step 1 to step 2 increased deposition away from the stopover by step 12 from `45.8%` to `60.8%` (`+14.97` pp, paired Monte Carlo SE `0.42` pp). A follow-on demographic CDM driven by Figshare predictive timing draws (`81,553` eligible pairs on a synthetic 120 km route; `10,000` paired annual draws per scenario) shifts 20-year distant-site maturation probability by `+0.05` to `+2.40` pp under direct dispersal alone and `+0.07` to `+8.36` pp when mature intermediate stepping-stone plants contribute onward seeds.
-
-![Two-slice temporal graph for the migratory seed-dispersal CDM](assets/showcases/morales_temporal_graph.svg)
-
-Reproducible scripts live in [`scripts/showcases/morales`](https://github.com/SimonAB/causal-dynamics-book/tree/main/scripts/showcases/morales) in the CDCS repository.
