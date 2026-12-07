@@ -49,19 +49,67 @@ function RepresentationSpec(
 end
 
 """
-    representation_certificate(spec) -> NamedTuple
+    RepresentationCertificate <: AbstractCausalCertificate
+
+Auditable certificate emitted by [`representation_certificate`](@ref) recording
+a [`RepresentationSpec`](@ref)'s encoding role, source label, emitted code
+column names, and encoder type hash (never executable weights).
+"""
+struct RepresentationCertificate <: AbstractCausalCertificate
+    role::Symbol
+    source::Symbol
+    code_names::Vector{Symbol}
+    encode_type::String
+    encode_type_hash::UInt64
+    n_codes::Int
+end
+
+function Base.:(==)(a::RepresentationCertificate, b::RepresentationCertificate)
+    return a.role === b.role &&
+           a.source === b.source &&
+           a.code_names == b.code_names &&
+           a.encode_type == b.encode_type &&
+           a.encode_type_hash == b.encode_type_hash &&
+           a.n_codes == b.n_codes
+end
+
+function Base.hash(a::RepresentationCertificate, h::UInt)
+    return hash(
+        (a.role, a.source, a.code_names, a.encode_type, a.encode_type_hash, a.n_codes),
+        h,
+    )
+end
+
+is_certified(c::RepresentationCertificate)::Bool =
+    !isempty(c.code_names) && c.n_codes == length(c.code_names) && c.role in REPRESENTATION_ROLES
+pch_level(::RepresentationCertificate)::Symbol = :L1
+stratum_role(::RepresentationCertificate)::Symbol = :structural_observable
+certificate_status(::RepresentationCertificate)::Symbol = :recorded
+
+function certificate_assumptions(c::RepresentationCertificate)::Vector{String}
+    if c.role === :measurement
+        return String["representation_measurement", "codes_observe_latent_variable", "source:$(c.source)"]
+    elseif c.role === :definitional
+        return String["representation_definitional", "codes_define_causal_node", "source:$(c.source)"]
+    end
+    return String["representation_$(c.role)", "source:$(c.source)"]
+end
+
+"""
+    representation_certificate(spec) -> RepresentationCertificate
 
 Auditable metadata for run records: `role`, `source`, `code_names`, and a
 stable hash of the encoder's type (not weights).
 """
 function representation_certificate(spec::RepresentationSpec)
-    return (
-        role = spec.role,
-        source = spec.source,
-        code_names = copy(spec.code_names),
-        encode_type = string(typeof(spec.encode)),
-        encode_type_hash = stable_hash64(string(typeof(spec.encode))),
-        n_codes = length(spec.code_names),
+    encode_type = string(typeof(spec.encode))
+    return RepresentationCertificate(
+        spec.role,
+        spec.source,
+        copy(spec.code_names),
+        encode_type,
+        stable_hash64(encode_type),
+        length(spec.code_names),
     )
 end
 
@@ -155,4 +203,4 @@ function _materialise_codes(raw, n::Int, d::Int, code_names::Vector{Symbol})
     ))
 end
 
-export RepresentationSpec, representation_certificate, encode_to_panel
+export RepresentationSpec, RepresentationCertificate, representation_certificate, encode_to_panel

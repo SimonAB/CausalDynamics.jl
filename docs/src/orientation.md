@@ -32,6 +32,23 @@ A standard workflow moves from left to right: state the causal graph, obtain an
 identification certificate from `CausalDynamics`, and pass that certificate to an
 estimator in `CausalTargeted` or `CausalMediation`.
 
+### Role in the CDCS strata
+
+`CausalDynamics.jl` owns the **forward** model across all three CDCS strata:
+**Structural** (graphs, [`identify`](@ref), and [`AbstractCausalCertificate`](@ref)
+across Pearl's Causal Hierarchy L1–L3), **Dynamical** ([`@scm`](@ref), discrete
+and continuous CDMs, temporal unrolling, and shared-`U` counterfactuals), and
+**Observable bridges** ([`CDMPanel`](@ref), [`TransitionPanelSpec`](@ref),
+[`ObservationBridge`](@ref), [`MissingnessSpec`](@ref),
+[`SelectionSpec`](@ref), and [`RepresentationSpec`](@ref)). Inverse statistical
+estimation from recorded data lives downstream in
+[CausalTargeted.jl](https://simonab.github.io/CausalTargeted.jl/dev/) and
+[CausalMediation.jl](https://simonab.github.io/CausalMediation.jl/dev/). For
+the canonical **Strata × PCH × Packages** map, see
+[CDCS design principles](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/DESIGN_PRINCIPLES.md#strata--pch--packages);
+for the conceptual treatment, see the
+[CDCS book](https://simonab.github.io/causal-dynamics-book/).
+
 ## Why draw a causal graph before fitting a model?
 
 Regression and machine-learning models estimate *associations* in observed data.

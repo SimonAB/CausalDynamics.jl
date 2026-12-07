@@ -80,7 +80,57 @@ function StructuralConstraintSpec(
 end
 
 """
-    constraint_certificate(spec) -> NamedTuple
+    ConstraintCertificate <: AbstractCausalCertificate
+
+Deterministic, serialisable record emitted by [`constraint_certificate`](@ref)
+for a declared [`StructuralConstraintSpec`](@ref). The fingerprint identifies
+the declaration's content; it is not evidence that the claim has been
+empirically confirmed.
+"""
+struct ConstraintCertificate <: AbstractCausalCertificate
+    id::Symbol
+    kind::Symbol
+    targets::Vector{Symbol}
+    claim::String
+    predictions::Vector{Symbol}
+    test_ids::Vector{Symbol}
+    embodiments::Vector{Symbol}
+    fingerprint::UInt64
+    claim_kind::Symbol
+end
+
+function Base.:(==)(a::ConstraintCertificate, b::ConstraintCertificate)
+    return a.id === b.id &&
+           a.kind === b.kind &&
+           a.targets == b.targets &&
+           a.claim == b.claim &&
+           a.predictions == b.predictions &&
+           a.test_ids == b.test_ids &&
+           a.embodiments == b.embodiments &&
+           a.fingerprint == b.fingerprint &&
+           a.claim_kind === b.claim_kind
+end
+
+function Base.hash(a::ConstraintCertificate, h::UInt)
+    return hash(
+        (
+            a.id, a.kind, a.targets, a.claim, a.predictions,
+            a.test_ids, a.embodiments, a.fingerprint, a.claim_kind,
+        ),
+        h,
+    )
+end
+
+is_certified(c::ConstraintCertificate)::Bool =
+    c.claim_kind === :declared_assumption && !isempty(c.targets) && !isempty(strip(c.claim))
+pch_level(::ConstraintCertificate)::Symbol = :L2
+stratum_role(::ConstraintCertificate)::Symbol = :structural
+certificate_status(c::ConstraintCertificate)::Symbol = c.claim_kind
+certificate_assumptions(c::ConstraintCertificate)::Vector{String} =
+    String["$(c.claim_kind):$(c.kind):$(c.id)", c.claim]
+
+"""
+    constraint_certificate(spec) -> ConstraintCertificate
 
 Return a deterministic, serialisable record of a declared structural
 constraint. The fingerprint identifies the declaration's content; it is not
@@ -96,16 +146,16 @@ function constraint_certificate(spec::StructuralConstraintSpec)
         join(string.(spec.test_ids), ","),
         join(string.(spec.embodiments), ","),
     ))
-    return (
-        id = spec.id,
-        kind = spec.kind,
-        targets = copy(spec.targets),
-        claim = spec.claim,
-        predictions = copy(spec.predictions),
-        test_ids = copy(spec.test_ids),
-        embodiments = copy(spec.embodiments),
-        fingerprint = stable_hash64(canonical),
-        claim_kind = :declared_assumption,
+    return ConstraintCertificate(
+        spec.id,
+        spec.kind,
+        copy(spec.targets),
+        spec.claim,
+        copy(spec.predictions),
+        copy(spec.test_ids),
+        copy(spec.embodiments),
+        stable_hash64(canonical),
+        :declared_assumption,
     )
 end
 
@@ -164,5 +214,5 @@ function validate_intervention_semantics(
     return nothing
 end
 
-export StructuralConstraintSpec, constraint_certificate
+export StructuralConstraintSpec, ConstraintCertificate, constraint_certificate
 export assert_feasibility!, validate_intervention_semantics

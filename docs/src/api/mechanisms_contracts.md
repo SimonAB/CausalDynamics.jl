@@ -8,6 +8,7 @@ auditable provenance, abstraction, and structural constraint contracts.
 
 ```@docs
 RepresentationSpec
+RepresentationCertificate
 representation_certificate
 encode_to_panel
 ```
@@ -75,6 +76,7 @@ CausalAbstractionSpec
 CausalAbstractionResult
 validate_abstraction
 StructuralConstraintSpec
+ConstraintCertificate
 constraint_certificate
 ```
 

@@ -113,6 +113,13 @@ SelectionSpec
 SelectionCertificate
 certify_selection
 find_selection_adjustment
+AbstractCausalCertificate
+is_certified
+pch_level
+stratum_role
+certificate_status
+certificate_assumptions
+audit_certificate_chain
 graph_fingerprint
 identification_report
 temporal_adjustment_columns

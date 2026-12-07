@@ -51,7 +51,7 @@ end
 MissingnessSpec(response::Symbol; kwargs...) = MissingnessSpec([response]; kwargs...)
 
 """
-    MissingnessCertificate
+    MissingnessCertificate <: AbstractCausalCertificate
 
 Result of [`certify_missingness`](@ref): whether the stated missingness regime
 identifies interventional / associational targets under incomplete observation.
@@ -59,7 +59,7 @@ identifies interventional / associational targets under incomplete observation.
 Causal total-effect identification (`IdentificationResult.identifiable`) remains
 separate; estimators should consult both fields.
 """
-struct MissingnessCertificate
+struct MissingnessCertificate <: AbstractCausalCertificate
     response::Vector{Symbol}
     indicators::Vector{Symbol}
     regime::Symbol
@@ -137,5 +137,12 @@ function certify_missingness(
         throw(ArgumentError("unknown missingness regime :$(spec.regime)"))
     end
 end
+
+is_certified(c::MissingnessCertificate)::Bool = c.identifiable
+pch_level(::MissingnessCertificate)::Symbol = :L2
+stratum_role(::MissingnessCertificate)::Symbol = :structural_observable
+certificate_status(c::MissingnessCertificate)::Symbol = c.status
+certificate_assumptions(c::MissingnessCertificate)::Vector{String} =
+    String[string(a) for a in c.assumptions]
 
 export MissingnessSpec, MissingnessCertificate, certify_missingness

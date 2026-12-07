@@ -44,6 +44,7 @@ makedocs(
             "Associations.jl & IEE" => "ASSOCIATIONS_INTEGRATION.md",
         ],
         "API Reference" => [
+            "Overview" => "api.md",
             "Graph operations" => "api/graphs.md",
             "Time-indexed graphs" => "api/time_graphs.md",
             "Identification" => "api/identification.md",

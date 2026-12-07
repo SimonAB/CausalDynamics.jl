@@ -17,6 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.8.1] - 2026-12-07
+
+### Added
+
+- **Uniform certificate trait layer (`AbstractCausalCertificate`):**
+  `IdentificationResult`, `MissingnessCertificate`, `SelectionCertificate`,
+  `RepresentationCertificate`, and `ConstraintCertificate` now subtype
+  `AbstractCausalCertificate` with non-breaking traits (`is_certified`,
+  `pch_level`, `stratum_role`, `certificate_status`, `certificate_assumptions`)
+  and `audit_certificate_chain`.
+- **Strata-organised docs:** added `docs/src/api.md` grouped under Structural,
+  Dynamical, and Observable bridges & integrations, plus `Role in the CDCS
+  strata` orientation scaffolding in `docs/src/orientation.md`.
+
 ## [0.8.0] - 2026-12-07
 
 ### Added

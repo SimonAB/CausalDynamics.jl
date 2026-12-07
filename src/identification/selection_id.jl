@@ -40,7 +40,7 @@ SelectionSpec(spec::MissingnessSpec; label::AbstractString = string(spec.regime)
     SelectionSpec(spec.indicators; label = label)
 
 """
-    SelectionCertificate
+    SelectionCertificate <: AbstractCausalCertificate
 
 Result of [`certify_selection`](@ref) for recoverability of ``P(Y \\mid \\mathrm{do}(A))``
 under conditioning on sample-selection nodes ``S``.
@@ -55,7 +55,7 @@ under conditioning on sample-selection nodes ``S``.
 - `open_selection_paths::Bool`: whether open selection paths remain
 - `note::String`: diagnostic summary
 """
-struct SelectionCertificate
+struct SelectionCertificate <: AbstractCausalCertificate
     recoverable::Bool
     status::Symbol
     selection_nodes::Vector{Symbol}
@@ -440,5 +440,27 @@ find_selection_adjustment(
     selection_node::Symbol;
     forbidden::AbstractVector{Symbol} = Symbol[],
 ) = find_selection_adjustment(graph, node_names, treatment, outcome, [selection_node]; forbidden = forbidden)
+
+is_certified(c::SelectionCertificate)::Bool = c.recoverable
+pch_level(::SelectionCertificate)::Symbol = :L2
+stratum_role(::SelectionCertificate)::Symbol = :structural_observable
+certificate_status(c::SelectionCertificate)::Symbol = c.status
+
+function certificate_assumptions(c::SelectionCertificate)::Vector{String}
+    if c.status === :recoverable_unadjusted
+        return String["selection_independent_given_treatment", "correct_graph"]
+    elseif c.status === :recoverable_adjusted
+        out = String["selection_independent_given_treatment_and_adjustment", "correct_graph"]
+        isempty(c.adjustment_set) || push!(
+            out, "selection_adjustment_set:" * join(string.(c.adjustment_set), ","),
+        )
+        return out
+    elseif c.status === :selection_biased
+        return String["selection_bias_present", "correct_graph"]
+    elseif c.status === :missing_nodes
+        return String["selection_nodes_not_in_graph"]
+    end
+    return String[string(c.status)]
+end
 
 export SelectionSpec, SelectionCertificate, certify_selection, find_selection_adjustment

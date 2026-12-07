@@ -1,7 +1,7 @@
 """Identification results and graph fingerprints."""
 
 """
-    IdentificationResult{T}
+    IdentificationResult{T} <: AbstractCausalCertificate
 
 Machine-readable output of [`identify`](@ref): adjustment sets, strategy, and assumptions.
 
@@ -14,7 +14,7 @@ Optional `missingness` holds a [`MissingnessCertificate`](@ref) when
 `:proved_nonidentifiable`; see [`IDENTIFICATION_STATUSES`](@ref)). Optional
 `semantic_fingerprint` digests the declared meanings behind the graph.
 """
-struct IdentificationResult{T}
+struct IdentificationResult{T} <: AbstractCausalCertificate
     query::CausalQuery
     graph_hash::UInt64
     adjustment::Vector{T}
@@ -131,6 +131,35 @@ function certificate_dict(result::IdentificationResult)
         :semantic_fingerprint => result.semantic_fingerprint,
         :identification_status => result.identification_status,
     )
+end
+
+is_certified(c::IdentificationResult)::Bool = c.identifiable
+
+function pch_level(c::IdentificationResult)::Symbol
+    if (c.query isa MediationQuery && c.query.effect_kind === :natural) ||
+       c.strategy === :mediation_natural
+        return :L3
+    end
+    return :L2
+end
+
+function stratum_role(c::IdentificationResult)::Symbol
+    if c.query isa TemporalEffectQuery ||
+       c.strategy === :temporal_backdoor ||
+       !isempty(c.temporal_nodes)
+        return :dynamical
+    end
+    return :structural
+end
+
+certificate_status(c::IdentificationResult)::Symbol = c.identification_status
+
+function certificate_assumptions(c::IdentificationResult)::Vector{String}
+    out = String[string(a) for a in c.assumptions]
+    if c.missingness !== nothing
+        append!(out, certificate_assumptions(c.missingness))
+    end
+    return unique!(out)
 end
 
 export IdentificationResult, graph_fingerprint, certificate_dict
