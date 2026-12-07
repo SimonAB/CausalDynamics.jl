@@ -25,7 +25,7 @@ Authoring split: **`@dag`** (DAGMakie) when you only need the graph and roles
 (including rolled lags such as `H(t) → H(t+1)`); **`@scm`** (this package) when
 you also need mechanisms. Prefer the shared token **`Do`** for interventions
 (`intervene(scm, Do(:X => x))`, `dagfigure_do_comparison(scm, Do(:X))`). See
-[SCM authoring](api/scm.md#authoring-with-scm) ·
+[SCM authoring](api/scm.md) ·
 [CDCS design principles](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/DESIGN_PRINCIPLES.md).
 
 A standard workflow moves from left to right: state the causal graph, obtain an
@@ -124,8 +124,9 @@ id_med = identify(
 The returned `IdentificationResult` is a structured certificate: it records the
 graph fingerprint, the identification strategy, the adjustment set, and any
 exposure-induced mediator–outcome confounders (`moc`). Passing this object to
-`CausalTargeted` or `CausalMediation` keeps the assumptions explicit and prevents
-accidental adjustment for mediators or colliders.
+`CausalTargeted` or `CausalMediation` retains the declared graph-based roles in the analysis. It does not verify
+that the graph is scientifically correct, that all required variables were
+measured, or that the data support the proposed contrast.
 
 ## What identification can and cannot tell you
 
@@ -149,7 +150,7 @@ accidental adjustment for mediators or colliders.
 | **Estimand** | The exact causal quantity you want to know (for example, the difference in mean survival if parasite load were reduced by one unit across the population), stated before choosing a statistical estimator (Hernán & Robins, 2020). |
 | **Identification vs estimation** | *Identification* decides whether the estimand can be recovered from observed variables under a causal graph; *estimation* computes a numerical estimate and uncertainty interval from finite data (Pearl, 2009). |
 | **Backdoor path** | A non-causal path between exposure ``A`` and outcome ``Y`` that starts with an arrow pointing *into* ``A`` (such as ``A \leftarrow W \rightarrow Y``). Backdoor adjustment blocks all such paths without blocking causal paths or opening colliders (Pearl, 2009; Cinelli et al., 2024). |
-| **d-separation** | The graphical rule that determines whether two variables are statistically independent once you condition on a given set of covariates (Pearl, 2009). |
+| **d-separation** | A graphical criterion implying conditional independence in distributions Markov to the DAG. Failure of d-separation does not itself imply dependence in every such distribution; the converse requires faithfulness (Pearl, 2009). |
 | **Intervention `do(·)`** | Setting a variable to a value or rule externally, breaking the natural arrows that normally determine it (Pearl, 2009). |
 | **Counterfactual** | What would have happened to the *same* individual or trajectory under a different intervention, holding its unobserved background factors (``U``) constant (Pearl, 2009). |
 | **Intermediate confounder (`moc`)** | A variable affected by the exposure that then confounds the mediator and the outcome. Common in biology (for example, infection alters body condition, which affects both immunity and survival); it requires interventional rather than natural mediation estimands (Avin, Shpitser & Pearl, 2005; VanderWeele, 2015). |

@@ -1,5 +1,11 @@
 # Known-noise nonlinear state inference
 
+Suppose a physiological state persists between visits but is measured with
+assay error. Filtering combines each new measurement with the transition model
+to infer the current state; smoothing also uses later measurements to revise
+earlier states. These are inferences conditional on the supplied mechanisms and
+noise parameters, rather than estimates of a treatment effect.
+
 The experimental `infer_nonlinear_state_space` API provides scalar extended
 Kalman filtering and extended Rauch–Tung–Striebel smoothing. Transition and
 noise parameters are supplied constants. The observation model is linear;
@@ -19,6 +25,12 @@ lag_covariance = state_crosscovariance(states, 1, 2)
 joint_covariance = trajectory_covariance(states)
 continued = update_state_posterior(states, [missing, 0.2])
 ```
+
+In this example, `0.8x` describes persistence and `0.05sin(x)` a small nonlinear
+departure. Compare the inferred uncertainty with the measurement variance,
+rather than treating the fitted mean as an observed biological state. A local
+Gaussian approximation can be useful here while failing for a distribution
+with two well-separated modes; the validation section describes such a case.
 
 Both callbacks take `(x, t)`; the derivative is with respect to ``x``. The
 initial prior applies to the first represented state, at `initial_time = 0` by

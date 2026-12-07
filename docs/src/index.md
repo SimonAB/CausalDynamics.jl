@@ -52,6 +52,13 @@ Julia estimation and plotting; prefer `dagitty` or `DoWhy` for GUI-first or
 existing Python four-step workflows. See [Comparison](comparison.md) and
 [ECOSYSTEM_COMPARISON.md](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/ECOSYSTEM_COMPARISON.md).
 
+## Tutorial sequence
+
+Begin with [adjustment and survival](tutorial-adjustment.md), then examine
+[selective outcome observation](tutorial-selection.md) and
+[irregular follow-up](tutorial-transitions.md). These examples distinguish the
+causal question, the observation process and the records supplied to estimation.
+
 ## Quick start
 
 ```@example home

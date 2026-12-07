@@ -25,6 +25,8 @@ makedocs(
         "Getting Started" => "getting-started.md",
         "Tutorials" => [
             "Parasite load and survival" => "tutorial-adjustment.md",
+            "Selective outcome observation" => "tutorial-selection.md",
+            "Irregular follow-up" => "tutorial-transitions.md",
         ],
         "Guides" => [
             "Adjustment for a total effect" => "adjustment.md",

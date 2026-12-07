@@ -78,6 +78,10 @@ entropy:
 
 - VanderWeele, T. J. (2015). *Explanation in Causal Inference: Methods for Mediation and Interaction*. Oxford University Press, Oxford. — key `vanderweele2015explanation`
 
+## Selection bias
+
+- Hernán, M. A., Hernández-Díaz, S., & Robins, J. M. (2004). A structural approach to selection bias. *Epidemiology*, *15*(5), 615–625. [doi:10.1097/01.ede.0000135174.63482.43](https://doi.org/10.1097/01.ede.0000135174.63482.43) — key `Hernan2004`
+
 ## Discovery (optional Associations.jl bridge)
 
 - Spirtes et al. (2000) — PC and constraint-based search

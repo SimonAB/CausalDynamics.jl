@@ -4,9 +4,8 @@
 CurrentModule = CausalDynamics
 ```
 
-How would lowering baseline parasite burden affect 30-day survival? In this
-tutorial, you will choose adjustment variables from a causal graph, compare crude
-and age-standardised survival, then revisit the conclusion when a common cause
+How would lowering baseline parasite burden affect 30-day survival? This example chooses adjustment variables from a causal graph, compares crude
+and age-standardised survival, then revisits the conclusion when a common cause
 goes unmeasured.
 
 ## Define the causal question
@@ -31,30 +30,45 @@ subsequent immune marker `M` and survival `Y`. Burden affects survival directly
 and through the immune marker. Live capture `C` occurs at the end of follow-up
 and depends on survival status and burden.
 
-To follow along in Julia, install CausalDynamics and Graphs in your project.
+To follow along in Julia, install CausalDynamics, DAGMakie and Graphs in your project.
 
 ```julia
 using Pkg
-Pkg.add(["CausalDynamics", "Graphs"])
+Pkg.add(["CausalDynamics", "DAGMakie", "Graphs"])
 ```
 
 ```@example tutorial-adjustment
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie, Graphs
+nothing # hide
+```
 
-W, A, M, Y, C = 1:5
-names = [:W, :A, :M, :Y, :C]
-g = DiGraph(length(names))
-for (from, to) in [(W, A), (W, M), (W, Y), (A, M), (A, Y), (M, Y), (A, C), (Y, C)]
-    add_edge!(g, from, to)
+```@example tutorial-adjustment
+study = @dag begin
+    W → A
+    W → M
+    W → Y
+    A → M → Y
+    A → Y
+    A → C
+    Y → C
+    exposure = A
+    outcome = Y
 end
 nothing # hide
 ```
 
 ```@example tutorial-adjustment
-using CairoMakie, DAGMakie # hide
-fig, _, _ = dagplot(g; # hide
-    labels = String.(names), label_position = :inner, # hide
-    layout = Point2f[(2, 2.6), (0, 0), (2, 0.95), (4, 0), (2, -1.3)], # hide
+using CairoMakie # hide
+(; graph, id_to_idx) = derive_graph(study) # hide
+g = graph # hide
+names = Dict(index => Symbol(id.value) for (id, index) in id_to_idx) # hide
+W, A, M, Y, C = (id_to_idx[NodeID(name)] for name in ("W", "A", "M", "Y", "C")) # hide
+for (name, position) in zip(("W", "A", "M", "Y", "C"), # hide
+        ((2.0, 2.6), (0.0, 0.0), (2.0, 0.95), (4.0, 0.0), (2.0, -1.3))) # hide
+    apply_command!(study, MoveNode(NodeID(name), position)) # hide
+end # hide
+fig, _, _ = dagplot(study; # hide
+    label_position = :inner, # hide
     figure_size = (500, 340), node_size = 31, arrow_size = 8, # hide
 ) # hide
 fig # hide
@@ -144,7 +158,19 @@ Base.HTML(html) # hide
 
 ### Check the adjustment set in Julia
 
+`@dag` keeps the scientific declaration readable. `derive_graph` supplies the
+directed graph and its identity-to-index map for the certificate API. Build the
+name map from those identities rather than assuming a vertex order.
+
+
 ```@example tutorial-adjustment
+# Named queries work directly on the authored state.
+@assert backdoor_adjustment_set(study) == Set([:W])
+@assert !d_separated(study, :A, :Y, [:W])
+# The certificate API takes a graph and a name map.
+(; graph, id_to_idx) = derive_graph(study)
+g = graph
+names = Dict(index => Symbol(id.value) for (id, index) in id_to_idx)
 query = TotalEffectQuery(:A, :Y)
 result = identify(g, query; node_names = names)
 
@@ -217,7 +243,7 @@ U = nv(g_hidden)
 add_edge!(g_hidden, U, A)
 add_edge!(g_hidden, U, Y)
 
-with_condition = identify(g_hidden, query; node_names = [names; :U])
+with_condition = identify(g_hidden, query; node_names = merge(names, Dict(U => :U)))
 @assert with_condition.identifiable && with_condition.adjustment == [:W, :U]
 @assert !CausalDynamics.is_valid_adjustment_set(g_hidden, A, Y, Set([W]))
 with_condition.adjustment
@@ -232,6 +258,10 @@ adjustment. For other strategies and what the result fields certify, see the
 [worked frontdoor example](examples.md#Frontdoor-Criterion).
 
 ## Continue with a related analysis
+
+When follow-up changes what is observed, consider [selective outcome observation](tutorial-selection.md)
+and [irregular visit intervals](tutorial-transitions.md) before choosing an estimator.
+
 
 - To reproduce and revise the causal figure, use [DAGMakie’s causal-diagram tutorial](https://simonab.github.io/DAGMakie.jl/dev/tutorial-causal-diagrams/).
 - To estimate the effect of a policy that changes naturally occurring exposure, use the [CausalTargeted policy tutorial](https://simonab.github.io/CausalTargeted.jl/dev/tutorial-policy/).
