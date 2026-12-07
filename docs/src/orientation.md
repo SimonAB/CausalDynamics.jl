@@ -106,20 +106,25 @@ Consider a field study of how parasite load (`A`) affects overwinter survival
   an animal is recaptured alive (`C`, a collider).
 
 ```@example orientation-bio
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie
+nothing # hide
+```
 
-# Nodes: 1=W (age/season), 2=A (parasite load), 3=M (immune marker),
-#        4=Y (survival),   5=C (trap capture)
-g = DiGraph(5)
-add_edge!(g, 1, 2); add_edge!(g, 1, 3); add_edge!(g, 1, 4)  # W → A, M, Y
-add_edge!(g, 2, 3); add_edge!(g, 2, 4)                      # A → M, Y
-add_edge!(g, 3, 4)                                          # M → Y
-add_edge!(g, 2, 5); add_edge!(g, 4, 5)                      # A → C ← Y (collider)
-
-names = Dict(1 => :W, 2 => :A, 3 => :M, 4 => :Y, 5 => :C)
+```@example orientation-bio
+g = @dag begin
+    W → A
+    W → M
+    W → Y
+    A → M → Y
+    A → Y
+    A → C
+    Y → C
+    exposure = A
+    outcome = Y
+end
 
 # 1. Total effect of parasite load (A) on survival (Y)
-id_total = identify(g, TotalEffectQuery(:A, :Y); node_names = names)
+id_total = identify(g, TotalEffectQuery(:A, :Y))
 (identifiable = id_total.identifiable, strategy = id_total.strategy, adjust = id_total.adjustment)
 ```
 
@@ -130,11 +135,7 @@ load operates through the immune marker `:M`, switch the query to
 
 ```@example orientation-bio
 # 2. Direct vs immune-mediated effect of A on Y
-id_med = identify(
-    g,
-    MediationQuery(:A, :Y, [:M]; effect_kind = :interventional);
-    node_names = names,
-)
+id_med = identify(g, MediationQuery(:A, :Y, [:M]; effect_kind = :interventional))
 (identifiable = id_med.identifiable, adjust = id_med.adjustment, mediators = id_med.mediators, moc = id_med.moc)
 ```
 

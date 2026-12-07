@@ -12,11 +12,11 @@ function identify(
     node_names = nothing,
     missingness = nothing,
 )
+    names = _resolve_node_names(g, node_names)
     te = identify(
         g, TotalEffectQuery(query.treatment, query.outcome);
-        node_names = node_names, missingness = missingness,
+        node_names = names, missingness = missingness,
     )
-    names = _normalize_node_names(node_names, Graphs.nv(g))
     T = eltype(te.adjustment)
     domain_idx = Set{Int}()
     for d in query.domain

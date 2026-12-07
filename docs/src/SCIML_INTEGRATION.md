@@ -79,13 +79,15 @@ When the mechanism is continuous, keep **causal structure** in CausalDynamics an
 **integration** in SciML. Load `OrdinaryDiffEq` to activate `CausalDynamicsSciMLExt`:
 
 ```julia
-using CausalDynamics, Graphs, OrdinaryDiffEq
+using CausalDynamics, DAGMakie, OrdinaryDiffEq
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 1, 3)  # Z → Y
-add_edge!(g, 2, 3)  # X → Y
-adj = backdoor_adjustment_set(g, 2, 3)
+g = @dag begin
+    Z → X → Y
+    Z → Y
+    exposure = X
+    outcome = Y
+end
+adj = backdoor_adjustment_set(g)  # Set([:Z])
 
 spec = ContinuousCDMSpec([:Z, :X, :Y])
 function cdm_dynamics!(du, u, p, t)

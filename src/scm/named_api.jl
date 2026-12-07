@@ -62,6 +62,135 @@ function _exogenous_by_index(scm::GraphSCM, U::NamedTuple)
     return Dict{Int, Any}(variable_index(scm, name) => getfield(U, name) for name in keys(U))
 end
 
+_scm_node_names(scm::GraphSCM) = Dict{Int, Symbol}(i => name for (i, name) in enumerate(scm.names))
+
+"""
+    identify(scm::GraphSCM, query::CausalQuery; missingness=nothing) -> IdentificationResult
+
+Name-first causal identification on a [`GraphSCM`](@ref) using its stored
+variable names. Supports `TotalEffectQuery`, `MediationQuery`,
+`InterventionalPolicyQuery`, and `TransportQuery`.
+"""
+function identify(scm::GraphSCM, query::CausalQuery; missingness = nothing)
+    return identify(scm.graph, query; node_names = _scm_node_names(scm), missingness = missingness)
+end
+
+"""
+    certify_selection(scm::GraphSCM, spec::SelectionSpec; treatment, outcome, adjustment=Symbol[]) -> SelectionCertificate
+    certify_selection(scm::GraphSCM, treatment::Symbol, outcome::Symbol, selection; adjustment=Symbol[]) -> SelectionCertificate
+
+Check selection recoverability on a [`GraphSCM`](@ref) using its stored variable names.
+"""
+function certify_selection(
+    scm::GraphSCM,
+    spec::SelectionSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+    adjustment::AbstractVector{Symbol} = Symbol[],
+)
+    (treatment === nothing || outcome === nothing) && throw(ArgumentError(
+        "certify_selection(scm::GraphSCM, spec::SelectionSpec; ...) requires `treatment` and `outcome` keyword arguments " *
+        "(or call certify_selection(scm, treatment, outcome, spec)).",
+    ))
+    return certify_selection(
+        scm.graph, _scm_node_names(scm), treatment, outcome, spec;
+        adjustment = adjustment,
+    )
+end
+
+function certify_selection(
+    scm::GraphSCM,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol, MissingnessSpec};
+    kwargs...,
+)
+    return certify_selection(scm.graph, _scm_node_names(scm), treatment, outcome, selection; kwargs...)
+end
+
+"""
+    find_selection_adjustment(scm::GraphSCM, spec::SelectionSpec; treatment, outcome, forbidden=Symbol[])
+    find_selection_adjustment(scm::GraphSCM, treatment::Symbol, outcome::Symbol, selection; forbidden=Symbol[])
+
+Find a joint backdoor and selection adjustment set on a [`GraphSCM`](@ref).
+"""
+function find_selection_adjustment(
+    scm::GraphSCM,
+    spec::SelectionSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+    forbidden::AbstractVector{Symbol} = Symbol[],
+)
+    (treatment === nothing || outcome === nothing) && throw(ArgumentError(
+        "find_selection_adjustment(scm::GraphSCM, spec::SelectionSpec; ...) requires `treatment` and `outcome` keyword arguments " *
+        "(or call find_selection_adjustment(scm, treatment, outcome, spec)).",
+    ))
+    return find_selection_adjustment(
+        scm.graph, _scm_node_names(scm), treatment, outcome, spec;
+        forbidden = forbidden,
+    )
+end
+
+function find_selection_adjustment(
+    scm::GraphSCM,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol};
+    kwargs...,
+)
+    return find_selection_adjustment(scm.graph, _scm_node_names(scm), treatment, outcome, selection; kwargs...)
+end
+
+"""
+    certify_missingness(scm::GraphSCM, spec::MissingnessSpec; treatment=nothing, outcome=nothing) -> MissingnessCertificate
+
+Verify a [`MissingnessSpec`](@ref) against a [`GraphSCM`](@ref) using its stored variable names.
+"""
+function certify_missingness(
+    scm::GraphSCM,
+    spec::MissingnessSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+)
+    return certify_missingness(
+        spec;
+        graph = scm.graph,
+        node_names = _scm_node_names(scm),
+        treatment = treatment,
+        outcome = outcome,
+    )
+end
+
+"""
+    find_path_mediators(scm::GraphSCM, treatment::Symbol, outcome::Symbol) -> Set{Symbol}
+
+Return symbolic mediator candidates on directed paths from `treatment` to `outcome` in `scm`.
+"""
+function find_path_mediators(scm::GraphSCM, treatment::Symbol, outcome::Symbol)
+    return find_path_mediators(
+        scm.graph, treatment, outcome;
+        node_names = _scm_node_names(scm),
+    )
+end
+
+"""
+    find_minimal_mediator_sets(scm::GraphSCM, treatment::Symbol, outcome::Symbol; max_candidates=20) -> MinimalMediatorSets{Symbol}
+
+Return inclusion-minimal symbolic mediator cuts from `treatment` to `outcome` in `scm`.
+"""
+function find_minimal_mediator_sets(
+    scm::GraphSCM,
+    treatment::Symbol,
+    outcome::Symbol;
+    max_candidates::Int = 20,
+)
+    return find_minimal_mediator_sets(
+        scm.graph, treatment, outcome;
+        node_names = _scm_node_names(scm),
+        max_candidates = max_candidates,
+    )
+end
+
 """
     d_separated(scm::GraphSCM, X, Y, Z=())
 

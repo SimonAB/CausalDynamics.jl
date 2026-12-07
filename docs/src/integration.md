@@ -59,16 +59,19 @@ helpers:
 > Ensure that any extra `kwargs...` match your installed `TMLE.jl` version.
 
 ```julia
-using CausalDynamics, Graphs, DataFrames
+using CausalDynamics, DAGMakie, DataFrames
 
 # Causal graph: Z → X → Y, Z → Y
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 1, 3)  # Z → Y
-add_edge!(g, 2, 3)  # X → Y
-
-node_names = Dict(1 => :Z, 2 => :X, 3 => :Y)
-confounders, identifiable = prepare_for_tmle(g, 2, 3; node_names = node_names)
+model = @dag begin
+    Z → X → Y
+    Z → Y
+    exposure = X
+    outcome = Y
+end
+(; graph, id_to_idx) = derive_graph(model)
+node_names = Dict(idx => Symbol(id.value) for (id, idx) in id_to_idx)
+x_idx, y_idx = id_to_idx[NodeID("X")], id_to_idx[NodeID("Y")]
+confounders, identifiable = prepare_for_tmle(graph, x_idx, y_idx; node_names = node_names)
 # Returns: ([:Z], true)
 
 # Simulated tabular data
@@ -79,7 +82,7 @@ y = 1.5 .* x .+ 0.8 .* z .+ 0.5 .* randn(n)
 data = DataFrame(Z = z, X = x, Y = y)
 
 # Once `using TMLE` is loaded in your environment:
-# result = estimate_effect(g, data, 2, 3; node_names = node_names)
+# result = estimate_effect(graph, data, x_idx, y_idx; node_names = node_names)
 ```
 
 See `examples/tmle_integration.jl` in the package repository for additional

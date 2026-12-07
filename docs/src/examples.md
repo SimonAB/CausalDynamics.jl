@@ -11,21 +11,28 @@ collider counterfactuals, and discrete-time dynamical trajectories.
 ### Frontdoor Criterion
 
 ```@example examples-frontdoor
-using CausalDynamics, Graphs, DAGMakie, CairoMakie
+using CausalDynamics, DAGMakie, CairoMakie
+nothing # hide
+```
 
+```@example examples-frontdoor
 # Frontdoor example: U → X → M → Y, U → Y
-g_frontdoor = DiGraph(4)
-add_edge!(g_frontdoor, 1, 2)  # U → X
-add_edge!(g_frontdoor, 1, 4)  # U → Y
-add_edge!(g_frontdoor, 2, 3)  # X → M
-add_edge!(g_frontdoor, 3, 4)  # M → Y
+model_fd = @dag begin
+    U → X → M → Y
+    U → Y
+    exposure = X
+    outcome = Y
+    latent = U
+end
+(; graph, id_to_idx) = derive_graph(model_fd)
+x_fd, y_fd = id_to_idx[NodeID("X")], id_to_idx[NodeID("Y")]
 
 # Find frontdoor mediator sets (each set is a valid Z)
-mediator_sets = find_frontdoor_mediators(g_frontdoor, 2, 4)  # [Set([3])]
+mediator_sets = find_frontdoor_mediators(graph, x_fd, y_fd)  # [Set([3])]
 mediator_nodes = reduce(union, mediator_sets; init = Set{Int}())
 
 fig = plot_causal_graph(
-    g_frontdoor;
+    graph;
     node_labels = ["U", "X", "M", "Y"],
     highlight_nodes = mediator_nodes,
 )
@@ -41,19 +48,27 @@ encouragement or a Mendelian genetic variant) is a valid **instrumental
 variable** (Pearl, 2009; Imbens & Rubin, 2015).
 
 ```@example examples-iv
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie
+nothing # hide
+```
 
-# 1=Z (encouragement), 2=U (unmeasured quality), 3=A (parasite load), 4=Y (survival)
-g_iv = DiGraph(4)
-add_edge!(g_iv, 1, 3)  # Z → A
-add_edge!(g_iv, 2, 3)  # U → A
-add_edge!(g_iv, 2, 4)  # U → Y
-add_edge!(g_iv, 3, 4)  # A → Y
+```@example examples-iv
+# Z (encouragement), U (unmeasured quality), A (parasite load), Y (survival)
+model_iv = @dag begin
+    Z → A → Y
+    U → A
+    U → Y
+    exposure = A
+    outcome = Y
+    latent = U
+end
+(; graph, id_to_idx) = derive_graph(model_iv)
+z, u, a, y = (id_to_idx[NodeID(name)] for name in ("Z", "U", "A", "Y"))
 
 (
-    instruments = find_instruments(g_iv, 3, 4),
-    z_is_valid = is_valid_instrument(g_iv, 1, 3, 4),
-    u_is_valid = is_valid_instrument(g_iv, 2, 3, 4),
+    instruments = find_instruments(graph, a, y),
+    z_is_valid = is_valid_instrument(graph, z, a, y),
+    u_is_valid = is_valid_instrument(graph, u, a, y),
 )
 ```
 
@@ -64,20 +79,22 @@ covariate distributions differ across sites (marked by a domain variable `S`
 affecting `W`), use [`TransportQuery`](@ref) (Bareinboim & Pearl, 2016):
 
 ```@example examples-transport
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie
+nothing # hide
+```
 
-# 1=S (site / selection), 2=W (age), 3=A (exposure), 4=Y (survival)
-g_tr = DiGraph(4)
-add_edge!(g_tr, 1, 2)  # S → W (age structure differs by site)
-add_edge!(g_tr, 2, 3)  # W → A
-add_edge!(g_tr, 2, 4)  # W → Y
-add_edge!(g_tr, 3, 4)  # A → Y
+```@example examples-transport
+# S (site / selection), W (age), A (exposure), Y (survival)
+g_tr = @dag begin
+    S → W → A → Y
+    W → Y
+    exposure = A
+    outcome = Y
+end
 
-names_tr = Dict(1 => :S, 2 => :W, 3 => :A, 4 => :Y)
 id_tr = identify(
     g_tr,
-    TransportQuery(:A, :Y, [:S]; source = :site_a, target = :site_b);
-    node_names = names_tr,
+    TransportQuery(:A, :Y, [:S]; source = :site_a, target = :site_b),
 )
 (identifiable = id_tr.identifiable, strategy = id_tr.strategy, adjust = id_tr.adjustment)
 ```

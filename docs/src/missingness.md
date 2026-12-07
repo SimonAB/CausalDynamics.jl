@@ -55,18 +55,20 @@ invents a float fill inside CDM solvers or [`encode_to_panel`](@ref).
 | `:mnar` | Unidentified without further assumptions | Throws in `apply_missingness_mechanism` |
 
 ```@example missingness-mar
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie
+nothing # hide
+```
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # W → A
-add_edge!(g, 1, 3)  # W → Y
-add_edge!(g, 2, 3)  # A → Y
+```@example missingness-mar
+g = @dag begin
+    W → A → Y
+    W → Y
+    exposure = A
+    outcome = Y
+end
 
 miss = MissingnessSpec(:Y; regime = :mar, conditioning_set = [:W])
-id = identify(g, TotalEffectQuery(:A, :Y);
-    node_names = Dict(1 => :W, 2 => :A, 3 => :Y),
-    missingness = miss,
-)
+id = identify(g, TotalEffectQuery(:A, :Y); missingness = miss)
 (identifiable = id.missingness.identifiable, mar_set = id.missingness.mar_set)
 ```
 

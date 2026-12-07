@@ -16,8 +16,11 @@ using CausalDynamics: CausalDynamics,
     _resolve_node,
     _resolve_nodes,
     IdentificationResult,
+    CausalQuery,
     TotalEffectQuery,
     MediationQuery,
+    SelectionSpec,
+    MissingnessSpec,
     TemporalUnrolling,
     temporal_node_label,
     PointwiseSupport,
@@ -302,6 +305,34 @@ function _state_bundle(state::DAGState)
     return graph, labels, id_to_idx
 end
 
+function _state_node_names(labels)
+    return Dict{Int, Symbol}(i => Symbol(lbl) for (i, lbl) in enumerate(labels))
+end
+
+function _resolve_state_treatment_outcome(
+    state::DAGState,
+    labels,
+    id_to_idx,
+    treatment::Union{Nothing, Symbol},
+    outcome::Union{Nothing, Symbol};
+    require::Bool = true,
+)
+    t = treatment
+    y = outcome
+    if t === nothing && length(state.query.exposure) == 1
+        t = Symbol(labels[id_to_idx[state.query.exposure[1]]])
+    end
+    if y === nothing && length(state.query.outcome) == 1
+        y = Symbol(labels[id_to_idx[state.query.outcome[1]]])
+    end
+    if require && (t === nothing || y === nothing)
+        xi, yi = _query_exposure_outcome(state, id_to_idx)
+        t === nothing && (t = Symbol(labels[xi]))
+        y === nothing && (y = Symbol(labels[yi]))
+    end
+    return t, y
+end
+
 function _resolve_state_node(id_to_idx, name::Symbol)
     id = NodeID(String(name))
     haskey(id_to_idx, id) || throw(ArgumentError("Unknown node $(repr(name)) in DAGState."))
@@ -500,6 +531,158 @@ function CausalDynamics.find_backdoor_paths(state::DAGState; kwargs...)
     graph, _labels, id_to_idx = _state_bundle(state)
     x_idx, y_idx = _query_exposure_outcome(state, id_to_idx)
     return find_backdoor_paths(graph, x_idx, y_idx; kwargs...)
+end
+
+"""
+    CausalDynamics.identify(state::DAGState, query::CausalQuery; missingness=nothing) -> IdentificationResult
+    CausalDynamics.identify(state::DAGState; missingness=nothing) -> IdentificationResult
+
+Name-first causal identification on a [`DAGState`](@ref). When `query` is omitted,
+builds a `TotalEffectQuery` from the state's `exposure` and `outcome` query roles.
+"""
+function CausalDynamics.identify(state::DAGState, query::CausalQuery; missingness = nothing)
+    graph, labels, _id_to_idx = _state_bundle(state)
+    return CausalDynamics.identify(
+        graph, query;
+        node_names = _state_node_names(labels),
+        missingness = missingness,
+    )
+end
+
+function CausalDynamics.identify(state::DAGState; missingness = nothing)
+    graph, labels, id_to_idx = _state_bundle(state)
+    xi, yi = _query_exposure_outcome(state, id_to_idx)
+    query = TotalEffectQuery(Symbol(labels[xi]), Symbol(labels[yi]))
+    return CausalDynamics.identify(
+        graph, query;
+        node_names = _state_node_names(labels),
+        missingness = missingness,
+    )
+end
+
+"""
+    CausalDynamics.certify_selection(state::DAGState, spec::SelectionSpec; treatment=nothing, outcome=nothing, adjustment=Symbol[])
+    CausalDynamics.certify_selection(state::DAGState, treatment::Symbol, outcome::Symbol, selection; adjustment=Symbol[])
+
+Check selection recoverability on a [`DAGState`](@ref). When `treatment` / `outcome`
+are omitted in the `SelectionSpec` form, uses the state's `exposure` / `outcome` roles.
+"""
+function CausalDynamics.certify_selection(
+    state::DAGState,
+    spec::SelectionSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+    adjustment::AbstractVector{Symbol} = Symbol[],
+)
+    graph, labels, id_to_idx = _state_bundle(state)
+    t, y = _resolve_state_treatment_outcome(state, labels, id_to_idx, treatment, outcome)
+    return CausalDynamics.certify_selection(
+        graph, _state_node_names(labels), t, y, spec;
+        adjustment = adjustment,
+    )
+end
+
+function CausalDynamics.certify_selection(
+    state::DAGState,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol, MissingnessSpec};
+    kwargs...,
+)
+    graph, labels, _id_to_idx = _state_bundle(state)
+    return CausalDynamics.certify_selection(
+        graph, _state_node_names(labels), treatment, outcome, selection;
+        kwargs...,
+    )
+end
+
+"""
+    CausalDynamics.find_selection_adjustment(state::DAGState, spec::SelectionSpec; treatment=nothing, outcome=nothing, forbidden=Symbol[])
+    CausalDynamics.find_selection_adjustment(state::DAGState, treatment::Symbol, outcome::Symbol, selection; forbidden=Symbol[])
+
+Search for a joint backdoor and selection adjustment set on a [`DAGState`](@ref).
+"""
+function CausalDynamics.find_selection_adjustment(
+    state::DAGState,
+    spec::SelectionSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+    forbidden::AbstractVector{Symbol} = Symbol[],
+)
+    graph, labels, id_to_idx = _state_bundle(state)
+    t, y = _resolve_state_treatment_outcome(state, labels, id_to_idx, treatment, outcome)
+    return CausalDynamics.find_selection_adjustment(
+        graph, _state_node_names(labels), t, y, spec;
+        forbidden = forbidden,
+    )
+end
+
+function CausalDynamics.find_selection_adjustment(
+    state::DAGState,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol};
+    kwargs...,
+)
+    graph, labels, _id_to_idx = _state_bundle(state)
+    return CausalDynamics.find_selection_adjustment(
+        graph, _state_node_names(labels), treatment, outcome, selection;
+        kwargs...,
+    )
+end
+
+"""
+    CausalDynamics.certify_missingness(state::DAGState, spec::MissingnessSpec; treatment=nothing, outcome=nothing)
+
+Verify a [`MissingnessSpec`](@ref) against a [`DAGState`](@ref), defaulting `treatment`
+and `outcome` to the state's `exposure` and `outcome` query roles when uniquely set.
+"""
+function CausalDynamics.certify_missingness(
+    state::DAGState,
+    spec::MissingnessSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+)
+    graph, labels, id_to_idx = _state_bundle(state)
+    t, y = _resolve_state_treatment_outcome(
+        state, labels, id_to_idx, treatment, outcome;
+        require = false,
+    )
+    return CausalDynamics.certify_missingness(
+        spec;
+        graph = graph,
+        node_names = _state_node_names(labels),
+        treatment = t,
+        outcome = y,
+    )
+end
+
+"""
+    CausalDynamics.find_path_mediators(state::DAGState, treatment::Symbol, outcome::Symbol) -> Set{Symbol}
+"""
+function CausalDynamics.find_path_mediators(state::DAGState, treatment::Symbol, outcome::Symbol)
+    graph, labels, _id_to_idx = _state_bundle(state)
+    return CausalDynamics.find_path_mediators(
+        graph, treatment, outcome;
+        node_names = _state_node_names(labels),
+    )
+end
+
+"""
+    CausalDynamics.find_minimal_mediator_sets(state::DAGState, treatment::Symbol, outcome::Symbol; max_candidates=20) -> MinimalMediatorSets{Symbol}
+"""
+function CausalDynamics.find_minimal_mediator_sets(
+    state::DAGState,
+    treatment::Symbol,
+    outcome::Symbol;
+    max_candidates::Int = 20,
+)
+    graph, labels, _id_to_idx = _state_bundle(state)
+    return CausalDynamics.find_minimal_mediator_sets(
+        graph, treatment, outcome;
+        node_names = _state_node_names(labels),
+        max_candidates = max_candidates,
+    )
 end
 
 """

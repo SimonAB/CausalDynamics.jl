@@ -112,7 +112,7 @@ function find_path_mediators(
     outcome;
     node_names = nothing,
 )
-    names = _normalize_node_names(node_names, nv(g))
+    names = _resolve_node_names(g, node_names)
     t = treatment isa Int ?
         _node_index(g, treatment) :
         _node_index(g, treatment, names)
@@ -234,7 +234,7 @@ function find_minimal_mediator_sets(
     node_names = nothing,
     max_candidates::Int = 20,
 )
-    names = _normalize_node_names(node_names, nv(g))
+    names = _resolve_node_names(g, node_names)
     t = treatment isa Int ?
         _node_index(g, treatment) :
         _node_index(g, treatment, names)

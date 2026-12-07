@@ -50,6 +50,25 @@ function _normalize_node_names(node_names, n::Integer)
 end
 
 """
+    _resolve_node_names(g::AbstractGraph, node_names) -> Union{Nothing, Dict{Int, Symbol}}
+
+Resolve node names for `g`: when `node_names === nothing` and `g` is a
+[`CausalGraph`](@ref) whose vertices `1:nv(g)` all carry `:name` properties,
+auto-extract `get_node_names(g)`; otherwise normalise `node_names` with
+[`_normalize_node_names`](@ref).
+"""
+function _resolve_node_names(g::AbstractGraph, node_names)
+    if node_names === nothing && g isa CausalGraph
+        gn = get_node_names(g)
+        if !isempty(gn) && all(i -> haskey(gn, i), 1:nv(g))
+            return gn
+        end
+        return nothing
+    end
+    return _normalize_node_names(node_names, nv(g))
+end
+
+"""
     _node_index(g, x::Int) -> Int
     _node_index(g, x::Symbol, node_names) -> Int
 """
@@ -63,6 +82,10 @@ function _node_index(g::AbstractGraph, x::Symbol, node_names::Dict{Int, Symbol})
         n == x && return _node_index(g, i)
     end
     throw(ArgumentError("symbol :$x not found in node_names"))
+end
+
+function _node_index(::AbstractGraph, x::Symbol, ::Nothing)
+    throw(ArgumentError("node_names must be provided to resolve symbolic node :$x"))
 end
 
 """
@@ -148,7 +171,7 @@ function identify(
     node_names = nothing,
     missingness = nothing,
 )
-    names = _normalize_node_names(node_names, nv(g))
+    names = _resolve_node_names(g, node_names)
     X = query.treatment isa Int ?
         _node_index(g, query.treatment) :
         _node_index(g, query.treatment, names)
@@ -200,26 +223,26 @@ function identify(
     node_names = nothing,
     missingness = nothing,
 )
-    names = _normalize_node_names(node_names, nv(g))
+    names = _resolve_node_names(g, node_names)
     te = identify(
         g, TotalEffectQuery(query.treatment, query.outcome);
-        node_names = node_names, missingness = missingness,
+        node_names = names, missingness = missingness,
     )
     T = eltype(te.adjustment)
 
     A = query.treatment isa Int ?
         _node_index(g, query.treatment) :
-        _node_index(g, query.treatment, names::Dict{Int, Symbol})
+        _node_index(g, query.treatment, names)
     Y = query.outcome isa Int ?
         _node_index(g, query.outcome) :
-        _node_index(g, query.outcome, names::Dict{Int, Symbol})
+        _node_index(g, query.outcome, names)
 
     med_idx = Int[
-        m isa Int ? _node_index(g, m) : _node_index(g, Symbol(m), names::Dict{Int, Symbol})
+        m isa Int ? _node_index(g, m) : _node_index(g, Symbol(m), names)
         for m in query.mediators
     ]
     moc_user_idx = Int[
-        z isa Int ? _node_index(g, z) : _node_index(g, Symbol(z), names::Dict{Int, Symbol})
+        z isa Int ? _node_index(g, z) : _node_index(g, Symbol(z), names)
         for z in query.moc
     ]
 

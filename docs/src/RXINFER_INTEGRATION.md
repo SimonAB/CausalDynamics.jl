@@ -38,16 +38,22 @@ not in `CausalDynamics` core and not as a substitute for [`identify`](@ref) or
 [Hierarchical / nested units](hierarchy.md).
 
 ```julia
-using CausalDynamics, RxInfer, GraphPPL, DataFrames, Random
+using CausalDynamics, DAGMakie, RxInfer, GraphPPL, DataFrames, Random
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)
-add_edge!(g, 1, 3)
-add_edge!(g, 2, 3)
-names = Dict(1 => :Z, 2 => :X, 3 => :Y)
+model = @dag begin
+    Z → X → Y
+    Z → Y
+    exposure = X
+    outcome = Y
+end
+(; graph, id_to_idx) = derive_graph(model)
+names = Dict(idx => Symbol(id.value) for (id, idx) in id_to_idx)
 data = DataFrame(Z = randn(100), X = randn(100), Y = randn(100))
 
-result = infer_backdoor_effect(g, data, 2, 3; node_names = names)
+result = infer_backdoor_effect(
+    graph, data, id_to_idx[NodeID("X")], id_to_idx[NodeID("Y")];
+    node_names = names,
+)
 result.τ_mean   # posterior mean; do not use Statistics.mean(result.τ_posterior)
 ```
 

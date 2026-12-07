@@ -74,13 +74,8 @@ function _mutilate_incoming(g::AbstractGraph, target::Int)
     return mg
 end
 
-function _resolve_selection_names(graph::AbstractGraph, node_names)
-    if node_names === nothing && graph isa CausalGraph
-        gn = get_node_names(graph)
-        return isempty(gn) ? nothing : gn
-    end
-    return _normalize_node_names(node_names, Graphs.nv(graph))
-end
+_resolve_selection_names(graph::AbstractGraph, node_names) =
+    _resolve_node_names(graph, node_names)
 
 function _missing_graph_symbols(
     sym_to_idx::Dict{Symbol, Int},
@@ -272,6 +267,14 @@ certify_selection(
     adjustment::AbstractVector{Symbol} = spec.conditioning_set,
 ) = certify_selection(graph, node_names, treatment, outcome, spec.indicators; adjustment = adjustment)
 
+certify_selection(
+    graph::CausalGraph,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection;
+    kwargs...,
+) = certify_selection(graph, nothing, treatment, outcome, selection; kwargs...)
+
 function _is_valid_selection_and_backdoor(
     graph::AbstractGraph,
     mutilated::AbstractGraph,
@@ -440,6 +443,14 @@ find_selection_adjustment(
     selection_node::Symbol;
     forbidden::AbstractVector{Symbol} = Symbol[],
 ) = find_selection_adjustment(graph, node_names, treatment, outcome, [selection_node]; forbidden = forbidden)
+
+find_selection_adjustment(
+    graph::CausalGraph,
+    treatment::Symbol,
+    outcome::Symbol,
+    selection;
+    kwargs...,
+) = find_selection_adjustment(graph, nothing, treatment, outcome, selection; kwargs...)
 
 is_certified(c::SelectionCertificate)::Bool = c.recoverable
 pch_level(::SelectionCertificate)::Symbol = :L2

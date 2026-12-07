@@ -41,16 +41,20 @@ Implements Pearl’s backdoor criterion (Pearl, 2009) via CausalInference
 **Graph.** Classic confounding: `Z → X → Y` and `Z → Y`.
 
 ```@example gs-backdoor
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie, CairoMakie
+nothing # hide
+```
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 1, 3)  # Z → Y
-add_edge!(g, 2, 3)  # X → Y
-names = Dict(1 => :Z, 2 => :X, 3 => :Y)
+```@example gs-backdoor
+g = @dag begin
+    Z → X → Y
+    Z → Y
+    exposure = X
+    outcome = Y
+end
 
-d_separated(g, 2, 3, [1])  # false: direct X → Y path remains open
-backdoor_adjustment_set(g, 2, 3)  # Set([1])
+d_separated(g, :X, :Y, [:Z])  # false: direct X → Y path remains open
+backdoor_adjustment_set(g)    # Set([:Z])
 ```
 
 Conditioning on `Z` blocks the backdoor path `X ← Z → Y`, but not the
@@ -60,8 +64,6 @@ direct causal path `X → Y`. Thus, `Z` satisfies the backdoor criterion while
 **Graph (identification).** Good-control triangle: adjust `Z` (Cinelli et al. 2024).
 
 ```@example gs-backdoor
-using DAGMakie, CairoMakie
-
 fig, _, _ = dagplot_confounding(["Z", "X", "Y"];
     color_by = :adjustment,
     exposure = 2,
@@ -75,10 +77,9 @@ fig
 **Graph (backdoor paths).** Biased paths through `Z` blocked by adjustment.
 
 ```@example gs-backdoor
-adj = backdoor_adjustment_set(g, 2, 3)
-fig, _, _ = dagplot_backdoor(g, 2, 3;
+adj = backdoor_adjustment_set(g)
+fig, _, _ = dagplot_backdoor(g;
     adjustment = adj,
-    labels = ["Z", "X", "Y"],
     title = "Backdoor paths (adjust Z)",
 )
 fig
@@ -87,7 +88,7 @@ fig
 **Typed identification.** `identify` returns a certificate-friendly result:
 
 ```@example gs-backdoor
-id = identify(g, TotalEffectQuery(:X, :Y); node_names = names)
+id = identify(g, TotalEffectQuery(:X, :Y))
 id.identifiable, id.strategy, id.adjustment
 ```
 
@@ -111,37 +112,34 @@ hand-off. Estimation of TE / NDE / NIE under MTP shifts lives in CausalMediation
 **Graph.** Baseline confounding plus mediator `M` on `A → Y`.
 
 ```@example gs-mediation
-using CausalDynamics, Graphs
+using CausalDynamics, DAGMakie, CairoMakie
+nothing # hide
+```
 
-g = DiGraph(4)
-add_edge!(g, 1, 2); add_edge!(g, 1, 3); add_edge!(g, 1, 4)
-add_edge!(g, 2, 3); add_edge!(g, 2, 4); add_edge!(g, 3, 4)
-names = Dict(1 => :W, 2 => :A, 3 => :M, 4 => :Y)
+```@example gs-mediation
+g = @dag begin
+    W → A
+    W → M
+    W → Y
+    A → M → Y
+    A → Y
+    exposure = A
+    outcome = Y
+end
 
-id = identify(
-    g, MediationQuery(:A, :Y, [:M]; effect_kind = :interventional);
-    node_names = names,
-)
+id = identify(g, MediationQuery(:A, :Y, [:M]; effect_kind = :interventional))
 id.identifiable, id.strategy, id.adjustment
 ```
 
 **Graph (identification).** Full mediation DAG; adjust `W` only (`M` is a mediator, not a good control).
 
 ```@example gs-mediation
-using DAGMakie, CairoMakie
-
-g_id = DiGraph(4)
-add_edge!(g_id, 1, 2); add_edge!(g_id, 1, 3); add_edge!(g_id, 1, 4)
-add_edge!(g_id, 2, 3); add_edge!(g_id, 2, 4); add_edge!(g_id, 3, 4)
-layout_id = [
-    Point2f(0.0, 0.0), Point2f(1.2, 0.0), Point2f(2.4, 1.0), Point2f(3.6, 0.0),
-]
-fig, _, _ = dagplot(g_id;
-    layout = layout_id,
-    labels = ["W", "A", "M", "Y"],
+for (name, pos) in zip(("W", "A", "M", "Y"),
+        ((0.0, 0.0), (1.2, 0.0), (2.4, 1.0), (3.6, 0.0)))
+    apply_command!(g, MoveNode(NodeID(name), pos))
+end
+fig, _, _ = dagplot(g;
     color_by = :adjustment,
-    exposure = 2,
-    outcome = 4,
     adjustment = Set([1]),
     edge_routing = Dict(
         (1, 4) => CurvedEdge(bow = 0.18, side = :right),
@@ -289,17 +287,19 @@ Further reading: [Time-indexed graphs](api/time_graphs.md) · [Terminology](term
 
 ## 4. CausalDynamics plot façades
 
-Optional helpers wrap DAGMakie when you already hold node indices from
-`backdoor_adjustment_set`. Reusing the three-node graph `g` from Section 1:
+Optional helpers wrap DAGMakie when you already hold a `DiGraph` and node indices from
+`backdoor_adjustment_set`. Deriving the graph from the three-node model `g` in Section 1:
 
 ```@example gs-backdoor
-plot_backdoor_paths(g, 2, 3; node_labels = ["Z", "X", "Y"])
+(; graph, id_to_idx) = derive_graph(g)
+z_idx, x_idx, y_idx = (id_to_idx[NodeID(name)] for name in ("Z", "X", "Y"))
+plot_backdoor_paths(graph, x_idx, y_idx; node_labels = ["Z", "X", "Y"])
 ```
 
 Highlight a chosen adjustment set explicitly:
 
 ```@example gs-backdoor
-plot_with_adjustment_set(g, 2, 3, [1]; node_labels = ["Z", "X", "Y"])
+plot_with_adjustment_set(graph, x_idx, y_idx, [z_idx]; node_labels = ["Z", "X", "Y"])
 ```
 
 Layout and styling conventions: [DAGMakie user guide](https://simonab.github.io/DAGMakie.jl/dev/).

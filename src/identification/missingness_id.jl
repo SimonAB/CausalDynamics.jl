@@ -138,6 +138,20 @@ function certify_missingness(
     end
 end
 
+"""
+    certify_missingness(graph::CausalGraph, spec::MissingnessSpec; treatment=nothing, outcome=nothing) -> MissingnessCertificate
+
+Verify a [`MissingnessSpec`](@ref) against a named [`CausalGraph`](@ref).
+"""
+function certify_missingness(
+    graph::CausalGraph,
+    spec::MissingnessSpec;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+)
+    return certify_missingness(spec; graph = graph, treatment = treatment, outcome = outcome)
+end
+
 is_certified(c::MissingnessCertificate)::Bool = c.identifiable
 pch_level(::MissingnessCertificate)::Symbol = :L2
 stratum_role(::MissingnessCertificate)::Symbol = :structural_observable

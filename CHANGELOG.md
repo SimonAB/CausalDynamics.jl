@@ -17,6 +17,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.8.2] - 2026-12-07
+
+### Added
+
+- **Name-first dispatch for `CausalGraph`, `GraphSCM` (`@scm`), and
+  `DAGMakie.DAGState` (`@dag`):** `identify` (including 1-arg
+  `identify(::DAGState)` and `TransportQuery`), `certify_selection`,
+  `find_selection_adjustment`, `certify_missingness`, `find_path_mediators`,
+  and `find_minimal_mediator_sets` now accept named graphs directly without
+  manual integer `DiGraph` / `node_names` maps.
+- Modernised doc examples across `orientation.md`, `getting-started.md`,
+  `examples.md`, `missingness.md`, and integration guides to `@dag` / `@scm`.
+
 ## [0.8.1] - 2026-12-07
 
 ### Added

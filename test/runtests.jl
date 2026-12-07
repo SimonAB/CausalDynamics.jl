@@ -53,4 +53,5 @@ include("test_ode_parents.jl")
 include("test_boosted_control_functions.jl")
 # Load DAGMakie last so its overlapping path exports do not shadow CausalDynamics in earlier tests.
 include("test_utils.jl")
+include("test_name_first_dispatch.jl")
 end

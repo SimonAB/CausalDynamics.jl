@@ -6,7 +6,7 @@ authors:
   orcid: "https://orcid.org/0000-0002-4949-1117"
 title: "CausalDynamics.jl"
 doi: 10.5281/zenodo.21703325
-version: 0.8.1
+version: 0.8.2
 date-released: "2026-11-28"
 url: "https://github.com/SimonAB/CausalDynamics.jl"
 license: MIT
