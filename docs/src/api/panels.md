@@ -87,3 +87,15 @@ apply_observation_mask
 apply_missingness_mechanism
 simulate_incomplete_panel
 ```
+
+## Irregular-transition panel bridge
+
+For irregularly spaced longitudinal panels where occasions vary across units,
+[`TransitionPanelSpec`](@ref) builds explicit transition rows and maps
+identification adjustment sets to transition-level columns.
+
+```@docs
+TransitionPanelSpec
+build_transition_rows
+transition_adjustment_columns
+```

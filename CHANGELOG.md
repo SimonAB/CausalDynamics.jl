@@ -17,6 +17,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.8.0] - 2026-12-07
+
+### Added
+
+- **Selection-node recoverability (`SelectionSpec`, `SelectionCertificate`,
+  `certify_selection`, `find_selection_adjustment`):** graphical selection-bias
+  recoverability checks and adjustment-set search under explicit selection
+  mechanisms.
+- **Irregular-transition panel bridge (`TransitionPanelSpec`,
+  `build_transition_rows`, `transition_adjustment_columns`):** constructs
+  transition-level rows for irregularly spaced longitudinal panels and maps
+  adjustment sets to transition columns.
+- **Observed temporal windows & baseline/transition edges (#33):**
+  `TemporalDAGSpec` supports `baseline_edges` and `transition_edges`, and
+  `unroll_temporal_dag` supports explicit observed windows (`start_time`,
+  `times`) while preserving `FromOnsetSupport` single nodes and surfacing
+  causally relevant `unmeasured_prebaseline` states on `TemporalUnrolling`.
+
 ## [0.7.1] - 2026-12-06
 
 ### Changed

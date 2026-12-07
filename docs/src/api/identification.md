@@ -109,6 +109,10 @@ IdentificationError
 MissingnessSpec
 MissingnessCertificate
 certify_missingness
+SelectionSpec
+SelectionCertificate
+certify_selection
+find_selection_adjustment
 graph_fingerprint
 identification_report
 temporal_adjustment_columns
