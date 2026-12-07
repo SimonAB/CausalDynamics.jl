@@ -1,41 +1,47 @@
 """
     CausalDynamics
 
-Provide causal graph operations and identification for structural and
-discrete-time dynamical models (CDMs), including a lightweight SCM layer.
+Provide graphical identification, structural causal models and discrete-time
+causal dynamics in Julia.
 
-Core exports cover d-separation and paths; backdoor, frontdoor, and
-instrumental-variable criteria; `GraphSCM` simulation with `do(·)`; and
-`DiscreteTimeCDM` trajectories with shared-`U` counterfactuals. Identification
-façades wrap [CausalInference.jl](https://github.com/mschauer/CausalInference.jl).
-Optional extensions load [DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl)
-plotting and RxInfer / GraphPPL backdoor inference.
-
-Experimental (not exported; qualify as `CausalDynamics.…`): `Hypergraph` for
-higher-order edges; symbolic do-calculus stubs; constructor-only `normalise_*`
-validators. Prefer DAGMakie for figures. `CausalTargeted.plan_targeted_estimation`
-is the canonical estimator planner; CausalDynamics supplies structural
-identification, wide-panel column mapping, and empirical support facts.
+Named `@scm` assignments specify executable mechanisms. [`intervene`](@ref)
+with [`Do`](@ref) replaces assignments for interventional simulation;
+[`compute_counterfactual`](@ref) compares alternatives under shared exogenous
+inputs. [`DiscreteTimeCDM`](@ref) represents discrete-time trajectories.
+Graph operations and identification certificates are also available without
+specifying mechanisms. Identification façades use
+[CausalInference.jl](https://github.com/mschauer/CausalInference.jl).
 
 # Examples
 
+Declare a confounder `Z`, an exposure `X` and an outcome `Y`, with an independent
+exogenous input `u` for each assignment:
+
 ```julia
 using CausalDynamics
-using Graphs
 
-g = DiGraph(4)
-add_edge!(g, 1, 2)  # X → Y
-add_edge!(g, 3, 1)  # Z → X
-add_edge!(g, 3, 2)  # Z → Y
+scm = @scm begin
+    Z := u
+    X := 0.5Z + u
+    Y := 0.3Z + 0.8X + u
+end
 
-d_separated(g, 1, 2, [3])  # false: direct X → Y path remains open
-backdoor_adjustment_set(g, 1, 2)  # Set([3])
+d_separated(scm, :X, :Y, [:Z])       # false: X → Y remains open
+backdoor_adjustment_set(scm, :X, :Y) # Set([:Z])
 ```
+
+DAGMakie's `@dag` provides structure-only authoring and figures through an
+optional extension. CausalTargeted owns estimation planning and fitting;
+CausalDynamics supplies structural identification, panel-column mapping and
+empirical support checks.
 
 # References
 
-- Pearl, J. (2009). *Causality: Models, Reasoning, and Inference*
-- Shpitser, I., & Pearl, J. (2006). Identification of joint interventional distributions
+- Pearl, J. (1995). Causal diagrams for empirical research. *Biometrika*,
+  *82*(4), 669–688. [doi:10.1093/biomet/82.4.669](https://doi.org/10.1093/biomet/82.4.669).
+- Pearl, J. (2009). *Causality: Models, Reasoning, and Inference* (2nd ed.).
+- Shpitser, I., & Pearl, J. (2006). Identification of joint interventional
+  distributions in recursive semi-Markovian causal models. *AAAI*.
 """
 module CausalDynamics
 

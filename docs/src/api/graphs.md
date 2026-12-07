@@ -59,3 +59,9 @@ delete_edge_prop!
 Higher-order edges are **experimental** and not exported. Qualify as
 `CausalDynamics.Hypergraph`, `CausalDynamics.add_hyperedge!`, and related
 helpers. They are outside the `identify` / GraphSCM / CDM path.
+
+## Module overview
+
+```@docs
+CausalDynamics
+```

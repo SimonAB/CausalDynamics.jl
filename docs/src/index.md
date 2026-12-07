@@ -4,10 +4,6 @@
 CurrentModule = CausalDynamics
 ```
 
-```@docs
-CausalDynamics
-```
-
 Given a diagram of how variables in a biological or dynamical system influence
 one another, CausalDynamics checks whether a causal effect can be identified
 from observational or experimental data, determines which covariates to adjust
@@ -61,20 +57,33 @@ causal question, the observation process and the records supplied to estimation.
 
 ## Quick start
 
+A common cause `Z` affects both exposure `X` and outcome `Y`. Declare those
+assumptions by name, then ask which variable blocks the backdoor path.
+
 ```@example home
-using CausalDynamics, Graphs, DAGMakie, CairoMakie
+using CausalDynamics, DAGMakie, CairoMakie
+nothing # hide
+```
 
-g = DiGraph(3)
-add_edge!(g, 1, 2)  # Z → X
-add_edge!(g, 1, 3)  # Z → Y
-add_edge!(g, 2, 3)  # X → Y
+```@example home
+model = @dag begin
+    Z → X
+    Z → Y
+    X → Y
+    exposure = X
+    outcome = Y
+end
 
-d_separated(g, 2, 3, [1])                 # false: X → Y remains open
-backdoor_adjustment_set(g, 2, 3)            # Set([1])
+adjustment = backdoor_adjustment_set(model)
+@assert adjustment == Set([:Z])
+@assert !d_separated(model, :X, :Y, [:Z])
+(adjustment = adjustment, separated = d_separated(model, :X, :Y, [:Z]))
+```
 
-# Optional DAGMakie highlighting of backdoor paths and the adjustment set
-fig = plot_backdoor_paths(g, 2, 3; node_labels = ["Z", "X", "Y"])
-fig
+Plot the same model and highlight its adjustment set:
+
+```@example home
+dagfigure_backdoor(model; label_position = :inner)
 ```
 
 Adjusting for `Z` blocks the backdoor path `X ← Z → Y`, while leaving the
@@ -83,6 +92,8 @@ imply d-separation of `X` and `Y` in the original DAG.
 
 DAG figures use [DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/);
 CausalDynamics supplies the identification sets that the plot helpers consume.
+The `@dag` declaration specifies structure. For executable mechanisms,
+interventions and counterfactuals, use [`@scm` and `Do`](api/scm.md).
 
 ## Installation
 
@@ -91,7 +102,11 @@ using Pkg
 Pkg.add("CausalDynamics")
 ```
 
-Optional plots: `Pkg.add("DAGMakie")` then `using DAGMakie, CairoMakie`.
+For the quick-start figure, also install `DAGMakie` and `CairoMakie`:
+
+```julia
+Pkg.add(["DAGMakie", "CairoMakie"])
+```
 
 See [REGISTRATION.md](https://github.com/SimonAB/CausalDynamics.jl/blob/main/REGISTRATION.md) for newer versions still awaiting registry publication.
 
