@@ -134,11 +134,14 @@ end
 is_single_node(node::TemporalNodeSpec) = is_single_node_support(node.temporal_support)
 
 """
-    TemporalDAGSpec(; entity, nodes, edges, graph_kind=TimeUnrolledGraph())
+    TemporalDAGSpec(; entity, nodes, edges, baseline_edges=[], transition_edges=[], graph_kind=TimeUnrolledGraph())
 
-Time-invariant temporal graph specification over [`TemporalNodeSpec`](@ref)s.
+Temporal graph specification over [`TemporalNodeSpec`](@ref)s.
 
 `entity` is an optional display label. Every node must have a unique name.
+`edges` are stationary lag templates applied at every observed occasion;
+`baseline_edges` apply only at the first observed occasion (`baseline_time`);
+`transition_edges` apply only at occasions strictly after `baseline_time`.
 `graph_kind` defaults to [`TimeUnrolledGraph`](@ref); process and semantic
 graphs are not automatically valid for d-separation or adjustment.
 """
@@ -147,18 +150,22 @@ struct TemporalDAGSpec
     nodes::Vector{TemporalNodeSpec}
     edges::Vector{LaggedEdge}
     graph_kind::GraphKind
+    baseline_edges::Vector{LaggedEdge}
+    transition_edges::Vector{LaggedEdge}
 
     function TemporalDAGSpec(
         entity::Union{Nothing, Symbol},
         nodes::Vector{TemporalNodeSpec},
         edges::Vector{LaggedEdge},
         graph_kind::GraphKind = TimeUnrolledGraph(),
+        baseline_edges::Vector{LaggedEdge} = LaggedEdge[],
+        transition_edges::Vector{LaggedEdge} = LaggedEdge[],
     )
         names = getfield.(nodes, :name)
         length(unique(names)) == length(names) || throw(ArgumentError(
             "TemporalDAGSpec node names must be unique",
         ))
-        return new(entity, nodes, edges, graph_kind)
+        return new(entity, nodes, edges, graph_kind, baseline_edges, transition_edges)
     end
 end
 
@@ -180,6 +187,8 @@ function TemporalDAGSpec(
     ; entity::Union{Nothing, Symbol} = nothing,
     nodes::AbstractVector{<:TemporalNodeSpec},
     edges::AbstractVector = Any[],
+    baseline_edges::AbstractVector = Any[],
+    transition_edges::AbstractVector = Any[],
     graph_kind::GraphKind = TimeUnrolledGraph(),
 )
     return TemporalDAGSpec(
@@ -187,6 +196,8 @@ function TemporalDAGSpec(
         collect(TemporalNodeSpec, nodes),
         LaggedEdge[_as_lagged_edge(edge) for edge in edges],
         graph_kind,
+        LaggedEdge[_as_lagged_edge(edge) for edge in baseline_edges],
+        LaggedEdge[_as_lagged_edge(edge) for edge in transition_edges],
     )
 end
 
@@ -221,13 +232,27 @@ _temporal_node_names(spec::TemporalDAGSpec) = Symbol[node.name for node in spec.
 """Return whether a descriptor is active at time index `t`."""
 _active_at(node::TemporalNodeSpec, t::Int) = t ≥ node.onset_time
 
-"""Result of unrolling a [`TemporalDAGSpec`](@ref) over time indices `0:T`."""
+"""Result of unrolling a [`TemporalDAGSpec`](@ref) over an explicit observed window (default `0:T`)."""
 struct TemporalUnrolling
     T::Int
     spec::TemporalDAGSpec
     graph::Graphs.DiGraph
     node_index::Dict{Tuple{Symbol, Union{Nothing, Int}}, Int}
     index_node::Vector{Tuple{Symbol, Union{Nothing, Int}}}
+    observed_times::Vector{Int}
+    unmeasured_prebaseline::Vector{Tuple{Symbol, Int}}
+
+    function TemporalUnrolling(
+        T::Int,
+        spec::TemporalDAGSpec,
+        graph::Graphs.DiGraph,
+        node_index::Dict{Tuple{Symbol, Union{Nothing, Int}}, Int},
+        index_node::Vector{Tuple{Symbol, Union{Nothing, Int}}},
+        observed_times::Vector{Int} = collect(0:T),
+        unmeasured_prebaseline::Vector{Tuple{Symbol, Int}} = Tuple{Symbol, Int}[],
+    )
+        return new(T, spec, graph, node_index, index_node, observed_times, unmeasured_prebaseline)
+    end
 end
 
 """Return the node index for a single-node (non-pointwise) variable."""
@@ -286,26 +311,70 @@ function _add_temporal_edge!(graph, node_index, parent_key, child_key)
 end
 
 """
-    unroll_temporal_dag(spec, T)
+    unroll_temporal_dag(spec, T; start_time=0, times=nothing, baseline_edges=[], transition_edges=[])
 
-Unroll `spec` over times `t = 0:T` under [`TimeUnrolledGraph`](@ref).
+Unroll `spec` over an explicit observed window (default `t = start_time:T`, or
+sorted unique non-negative `times`) under [`TimeUnrolledGraph`](@ref).
 
 Single-node supports (`FromOnsetSupport`, `GlobalSupport`, …) contribute one
-node. A pointwise-to-single-node edge is an assignment into persistence: with
-child onset `a`, lag `ℓ` connects `parent[a - ℓ]` to the reused child node.
+reused node whenever `onset_time ≤ maximum(observed_times)`. Pointwise nodes
+expand over `observed_times` (subject to `t ≥ onset_time`).
+
+`spec.edges` apply at every occasion in `observed_times`; `baseline_edges`
+(from `spec` and keyword) apply only at `first(observed_times)`;
+`transition_edges` apply only at occasions strictly after
+`first(observed_times)`. Any pointwise lagged parent falling before
+`first(observed_times)` (while `≥ parent.onset_time`) is recorded in
+`unrolling.unmeasured_prebaseline` rather than silently discarded.
 """
-function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
+function unroll_temporal_dag(
+    spec::TemporalDAGSpec,
+    T::Integer;
+    start_time::Integer = 0,
+    times::Union{Nothing, AbstractVector{<:Integer}} = nothing,
+    baseline_edges::AbstractVector = Any[],
+    transition_edges::AbstractVector = Any[],
+)
     T = Int(T)
     T ≥ 0 || throw(ArgumentError("T must be ≥ 0, got $T"))
     spec.graph_kind isa TimeUnrolledGraph || throw(ArgumentError(
         "unroll_temporal_dag requires TimeUnrolledGraph; got $(typeof(spec.graph_kind))",
     ))
+    observed_times = if times === nothing
+        st = Int(start_time)
+        0 ≤ st ≤ T || throw(ArgumentError(
+            "start_time must satisfy 0 ≤ start_time ≤ T, got start_time=$st, T=$T",
+        ))
+        collect(st:T)
+    else
+        isempty(times) && throw(ArgumentError("times must be non-empty"))
+        ts = Int[Int(t) for t in times]
+        all(≥(0), ts) || throw(ArgumentError("times must be non-negative, got $ts"))
+        issorted(ts) && length(unique(ts)) == length(ts) || throw(ArgumentError(
+            "times must be strictly increasing with no duplicates, got $ts",
+        ))
+        T = max(T, last(ts))
+        ts
+    end
+    baseline_time = first(observed_times)
+    max_time = last(observed_times)
+
     for node in spec.nodes
-        node.onset_time ≤ T || throw(ArgumentError(
-            "onset_time $(node.onset_time) for :$(node.name) exceeds unrolling horizon T=$T",
+        node.onset_time ≤ max_time || throw(ArgumentError(
+            "onset_time $(node.onset_time) for :$(node.name) exceeds unrolling horizon T=$max_time",
         ))
     end
-    validated_edges = [(_validate_lagged_edge(edge, spec), edge) for edge in spec.edges]
+
+    all_stationary = [(_validate_lagged_edge(edge, spec), edge, :stationary) for edge in spec.edges]
+    all_baseline = [
+        (_validate_lagged_edge(edge, spec), edge, :baseline)
+        for edge in vcat(spec.baseline_edges, LaggedEdge[_as_lagged_edge(e) for e in baseline_edges])
+    ]
+    all_transition = [
+        (_validate_lagged_edge(edge, spec), edge, :transition)
+        for edge in vcat(spec.transition_edges, LaggedEdge[_as_lagged_edge(e) for e in transition_edges])
+    ]
+    validated_edges = vcat(all_stationary, all_baseline, all_transition)
 
     node_index = Dict{Tuple{Symbol, Union{Nothing, Int}}, Int}()
     index_node = Tuple{Symbol, Union{Nothing, Int}}[]
@@ -315,7 +384,8 @@ function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
             push!(index_node, key)
             node_index[key] = length(index_node)
         else
-            for t in descriptor.onset_time:T
+            for t in observed_times
+                t ≥ descriptor.onset_time || continue
                 key = (descriptor.name, t)
                 push!(index_node, key)
                 node_index[key] = length(index_node)
@@ -324,7 +394,10 @@ function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
     end
 
     graph = Graphs.DiGraph(length(index_node))
-    for ((parent, child), edge) in validated_edges
+    observed_set = Set(observed_times)
+    prebaseline_set = Set{Tuple{Symbol, Int}}()
+
+    for ((parent, child), edge, scope) in validated_edges
         if is_single_node(child)
             if is_single_node(parent)
                 _add_temporal_edge!(
@@ -336,13 +409,20 @@ function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
                 source_time ≥ parent.onset_time || throw(ArgumentError(
                     "edge :$(edge.parent) → :$(edge.child) requires unavailable parent time t=$source_time",
                 ))
-                _add_temporal_edge!(
-                    graph, node_index,
-                    (parent.name, source_time), (child.name, nothing),
-                )
+                if source_time in observed_set
+                    _add_temporal_edge!(
+                        graph, node_index,
+                        (parent.name, source_time), (child.name, nothing),
+                    )
+                else
+                    push!(prebaseline_set, (parent.name, source_time))
+                end
             end
         else
-            for target_time in child.onset_time:T
+            for target_time in observed_times
+                target_time ≥ child.onset_time || continue
+                scope === :baseline && target_time != baseline_time && continue
+                scope === :transition && target_time == baseline_time && continue
                 target_key = (child.name, target_time)
                 parent_key = if is_single_node(parent)
                     parent.onset_time ≤ target_time || continue
@@ -350,6 +430,10 @@ function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
                 else
                     source_time = target_time - edge.lag
                     source_time ≥ parent.onset_time || continue
+                    if !(source_time in observed_set)
+                        source_time < baseline_time && push!(prebaseline_set, (parent.name, source_time))
+                        continue
+                    end
                     (parent.name, source_time)
                 end
                 _add_temporal_edge!(graph, node_index, parent_key, target_key)
@@ -358,7 +442,8 @@ function unroll_temporal_dag(spec::TemporalDAGSpec, T::Integer)
     end
 
     is_dag(graph) || throw(ArgumentError("unrolled temporal graph must be acyclic"))
-    return TemporalUnrolling(T, spec, graph, node_index, index_node)
+    unmeasured_prebaseline = sort!(collect(prebaseline_set); by = x -> (x[2], String(x[1])))
+    return TemporalUnrolling(max_time, spec, graph, node_index, index_node, observed_times, unmeasured_prebaseline)
 end
 
 """Apply d-separation to two nodes in an unrolled temporal graph."""

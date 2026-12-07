@@ -190,4 +190,47 @@ using Test
         # Construction-pattern label only; a timestamp does not make an occasion.
         @test all(record.role === :pointwise_influence for record in records)
     end
+
+    @testset "observed temporal windows and baseline/transition edges (issue #33)" begin
+        spec = TemporalDAGSpec(
+            nodes = [
+                TemporalNodeSpec(:A; temporal_support = FromOnsetSupport(0)),
+                TemporalNodeSpec(:X),
+                TemporalNodeSpec(:Y),
+            ],
+            edges = [LaggedEdge(:X, :Y, 1)],
+            baseline_edges = [LaggedEdge(:Y, :X, 0)],
+            transition_edges = [LaggedEdge(:A, :Y, 0), LaggedEdge(:X, :Y, 0)],
+        )
+        u = unroll_temporal_dag(spec, 3; start_time = 1)
+        @test u.observed_times == [1, 2, 3]
+        # Reused FromOnsetSupport(0) node is preserved alongside pointwise 1:3
+        @test single_node(u, :A) == temporal_node(u, :A, 1)
+        @test !haskey(u.node_index, (:X, 0))
+        @test !haskey(u.node_index, (:Y, 0))
+        @test haskey(u.node_index, (:X, 1))
+        @test haskey(u.node_index, (:Y, 3))
+
+        # Baseline-specific ordering Y[1] -> X[1]; transition-only A -> Y[2,3] and X[2,3] -> Y[2,3]
+        @test Graphs.has_edge(u.graph, temporal_node(u, :Y, 1), temporal_node(u, :X, 1))
+        @test !Graphs.has_edge(u.graph, temporal_node(u, :X, 1), temporal_node(u, :Y, 1))
+        @test !Graphs.has_edge(u.graph, single_node(u, :A), temporal_node(u, :Y, 1))
+        @test Graphs.has_edge(u.graph, single_node(u, :A), temporal_node(u, :Y, 2))
+        @test Graphs.has_edge(u.graph, temporal_node(u, :X, 2), temporal_node(u, :Y, 2))
+        @test Graphs.has_edge(u.graph, temporal_node(u, :X, 1), temporal_node(u, :Y, 2))
+
+        # Causally relevant pre-baseline state X[0] (from X[t-1] -> Y[t] at t=1) is surfaced explicitly
+        @test u.unmeasured_prebaseline == [(:X, 0)]
+
+        # Adjustment set on the exact unrolled graph
+        adj = temporal_backdoor_adjustment_nodes(u, :X, 2, :Y, 2)
+        @test adj !== nothing
+
+        # Validation of explicit times
+        @test_throws ArgumentError unroll_temporal_dag(spec, 3; start_time = -1)
+        @test_throws ArgumentError unroll_temporal_dag(spec, 3; start_time = 4)
+        @test_throws ArgumentError unroll_temporal_dag(spec, 3; times = Int[])
+        @test_throws ArgumentError unroll_temporal_dag(spec, 3; times = [2, 1])
+        @test_throws ArgumentError unroll_temporal_dag(spec, 3; times = [1, 1, 2])
+    end
 end
