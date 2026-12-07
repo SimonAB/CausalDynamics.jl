@@ -45,10 +45,15 @@
 - **`SymbolicSCM`** — ModelingToolkit placeholder (`system::Any`); use `GraphSCM`
 - Stub do-calculus (`is_identifiable`, `identify_formula`) — unexported; throw until implemented
 
-## CausalTargeted.jl
+## CausalTargeted.jl / CausalMediation.jl
 
 - Cross-fitted nuisances, LMTP, mediation EIF, grid execution
 - Estimation policies (`ShiftPolicy`, `DiscreteTreatmentPolicy`); do not add those types here
+
+## DAGMakie.jl / CausalWorkbench.jl
+
+- `DAGMakie.jl` owns static causal diagram figures, editable `DAGState`, and the base Bonito browser studio (`dag_studio`)
+- `CausalWorkbench.jl` extends `dag_studio(...)` with interactive temporal unrolling (`unroll_temporal_dag` / `dag_studio(spec::TemporalDAGSpec)`), shared-`U` simulation, data falsification, certified LMTP, Quarto widgets, Tailscale rooms, and MCP; graphical identification and temporal unrolling semantics stay here
 
 ## Application repositories
 

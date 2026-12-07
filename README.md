@@ -106,8 +106,10 @@ intervened = simulate_scm(intervene(scm, Do(:X => 10.0)), U)
 | Package | Role |
 |---------|------|
 | **CausalDynamics** | Graphs, identification, `GraphSCM` / discrete-time CDMs |
-| [CausalTargeted.jl](https://github.com/SimonAB/CausalTargeted.jl) | Cross-fitted LMTP / interventional mediation |
-| [DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl) | DAG figures (optional) |
+| [CausalTargeted.jl](https://github.com/SimonAB/CausalTargeted.jl) | Cross-fitted LMTP, MSM, DiD, and Bayesian g-computation |
+| [CausalMediation.jl](https://github.com/SimonAB/CausalMediation.jl) | Interventional, natural, organic, and controlled direct mediation |
+| [DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl) | DAG figures and interactive browser DAG Studio (`dag_studio`) |
+| [CausalWorkbench.jl](https://github.com/SimonAB/CausalWorkbench.jl) | Interactive browser workbench extending `dag_studio` with temporal unrolling, shared-`U` simulation, data falsification, certified LMTP, Quarto widgets, Tailscale rooms, and MCP |
 | Application repos | Cohort data, registries, concordance (thin) |
 
 ### Compared with R and Python
@@ -185,8 +187,10 @@ where the Gaussian covariance is substantially inaccurate.
 | Package | Role |
 |---------|------|
 | [TMLE.jl](https://github.com/TARGENE/TMLE.jl) | Point-treatment TMLE / OSE / C-TMLE (CM, ATE, AIE) |
-| [CausalTargeted.jl](https://github.com/SimonAB/CausalTargeted.jl) | Continuous MTP / LMTP and interventional mediation |
-| [DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl) | DAG figures for causal diagrams |
+| [CausalTargeted.jl](https://github.com/SimonAB/CausalTargeted.jl) | Continuous MTP / LMTP, MSM, DiD, and Bayesian g-computation |
+| [CausalMediation.jl](https://github.com/SimonAB/CausalMediation.jl) | Interventional, natural, organic, and controlled direct mediation |
+| [DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl) | DAG figures and interactive browser DAG Studio (`dag_studio`) |
+| [CausalWorkbench.jl](https://github.com/SimonAB/CausalWorkbench.jl) | Interactive browser workbench extending `dag_studio` for temporal unrolling, simulation, falsification, and shared rooms |
 | [CausalTables.jl](https://github.com/salbalkus/CausalTables.jl) | SCM-aware tables; often paired with TMLE.jl |
 | [CausalInference.jl](https://github.com/mschauer/CausalInference.jl) | Structure learning and classical graphical criteria |
 

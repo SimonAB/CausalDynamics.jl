@@ -44,7 +44,9 @@ dagfigure(scm)                         # Quarto-friendly Figure
 
 Integer-keyed `Dict{Int, Function}` constructors remain supported for
 low-level work; `@scm` is the preferred teaching and notebook path because
-parents and exogenous draws are named.
+parents and exogenous draws are named, and structural assignments compile
+directly into typed Julia closures for fast `simulate_scm` and `rand(rng, scm)`
+sampling.
 
 ```@docs
 @scm

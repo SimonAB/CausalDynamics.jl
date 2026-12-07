@@ -45,6 +45,7 @@ Whitehead glossary terms live in the book
 - **SciML** (`OrdinaryDiffEq`, `DataInterpolations`, `SciMLSensitivity`) — weakdep continuous-time `ContinuousCDMSpec` g-computation, ODE parent ranking, and forward local sensitivity; see [SciML recipes](SCIML_INTEGRATION.md)
 - **TMLE.jl** — workflow helpers when the package is loaded (`prepare_for_tmle`)
 - **CausalTargeted.jl** — sequential LMTP consumes `simulate_panel` wide tables + temporal `IdentificationResult` (`plan_targeted_estimation`)
+- **CausalWorkbench.jl** — interactive browser workbench extending `DAGMakie.dag_studio(spec::TemporalDAGSpec)` with temporal unrolling, shared-`U` simulation, data falsification, certified LMTP, Quarto widgets, Tailscale rooms, and MCP
 
 ## What is *not* in core
 

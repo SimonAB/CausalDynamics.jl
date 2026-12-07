@@ -9,9 +9,12 @@ trying to replace every CRAN or PyPI package.
 discrete-time CDMs, temporal unrolling, or SciML-backed continuous CDMs in the
 same language as estimation and plotting downstream.
 
-**Prefer dagitty / DoWhy when** you want a GUI-first workflow, an existing
-Python four-step pipeline, or discovery-heavy tooling you already trust
-(Associations.jl and causal-learn remain better homes for full discovery).
+**Prefer dagitty / DoWhy when** you want an existing Python four-step pipeline
+or discovery-heavy tooling you already trust (`Associations.jl` and
+`causal-learn` remain better homes for full discovery). For an interactive
+browser GUI in Julia, pair `CausalDynamics` with
+[DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/) (`dag_studio`) and
+[CausalWorkbench.jl](https://simonab.github.io/CausalWorkbench.jl/dev/).
 
 Stack overview (integration as the product):
 [ECOSYSTEM_COMPARISON.md](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/ECOSYSTEM_COMPARISON.md).
@@ -49,7 +52,8 @@ CausalDynamics composes with, rather than competes against, the packages below.
 | Doubly robust point-treatment TMLE | [TMLE.jl](https://github.com/TARGENE/TMLE.jl) | We identify the adjustment set; TMLE estimates ([integration](integration.md)) |
 | Scalable Bayesian inference | [RxInfer.jl](https://github.com/ReactiveBayes/RxInfer.jl) | Variational backdoor head is a weakdep extension |
 | Tabular causal simulation / estimation | [CausalTables.jl](https://github.com/salbalkus/CausalTables.jl) | Table-centric; we are trajectory-centric over occasions `t = 1:T` |
-| DAG figures | [DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/) | Optional plots; [comparison](https://simonab.github.io/DAGMakie.jl/dev/comparison/) |
+| DAG figures & base browser studio | [DAGMakie.jl](https://simonab.github.io/DAGMakie.jl/dev/) | Optional plots and `dag_studio`; [comparison](https://simonab.github.io/DAGMakie.jl/dev/comparison/) |
+| Interactive temporal workbench | [CausalWorkbench.jl](https://simonab.github.io/CausalWorkbench.jl/dev/) | Extends `dag_studio(spec::TemporalDAGSpec)` with interactive temporal unrolling, shared-`U` simulation, data falsification, certified LMTP, Quarto widgets, Tailscale rooms, and MCP |
 
 ## Versus R and Python (graphs / ID / dynamics)
 
