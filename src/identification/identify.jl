@@ -163,7 +163,12 @@ function identify(
     else
         names === nothing ? Int[] : Symbol[]
     end
-    miss = _missingness_cert(missingness; graph = g, node_names = names)
+    t_sym = names === nothing ? nothing : get(names, X, nothing)
+    y_sym = names === nothing ? nothing : get(names, Y, nothing)
+    miss = _missingness_cert(
+        missingness;
+        graph = g, node_names = names, treatment = t_sym, outcome = y_sym,
+    )
 
     return IdentificationResult{eltype(adjustment)}(
         query,

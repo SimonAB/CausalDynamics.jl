@@ -72,25 +72,23 @@ struct MissingnessCertificate
 end
 
 """
-    certify_missingness(spec::MissingnessSpec) -> MissingnessCertificate
+    certify_missingness(spec::MissingnessSpec; graph=nothing, node_names=nothing, treatment=nothing, outcome=nothing) -> MissingnessCertificate
 
 Map a [`MissingnessSpec`](@ref) to an identification certificate:
 
 - `:mcar` — identified with empty `mar_set`
-- `:mar` — identified iff `conditioning_set` is nonempty
+- `:mar` — identified iff `conditioning_set` is nonempty; when `graph`, `treatment`,
+  and `outcome` are supplied and `spec.indicators` exist in `node_names`, also
+  verifies selection recoverability via [`certify_selection`](@ref)
 - `:mnar` — unidentified without further modelling assumptions (Phase 3)
-
-Optional `graph` / `node_names` are reserved for future edge checks against `R`
-nodes; they do not change the Phase 3 decision rule.
 """
 function certify_missingness(
     spec::MissingnessSpec;
     graph = nothing,
     node_names = nothing,
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
 )
-    # graph / node_names reserved for Phase 3+ parent checks of R nodes
-    _ = graph
-    _ = node_names
     if spec.regime === :mcar
         return MissingnessCertificate(
             spec.response, spec.indicators, :mcar, Symbol[],
@@ -104,6 +102,25 @@ function certify_missingness(
                 false, :unidentified, [:mar], spec.time_indexed,
                 "MAR requires a nonempty conditioning_set for P(R=1 | ·)",
             )
+        end
+        if graph !== nothing && treatment !== nothing && outcome !== nothing
+            names = _resolve_selection_names(graph, node_names)
+            if names !== nothing
+                sym_set = Set(values(names))
+                if all(ind -> ind in sym_set, spec.indicators)
+                    sel = certify_selection(
+                        graph, names, treatment, outcome, spec.indicators;
+                        adjustment = spec.conditioning_set,
+                    )
+                    if !sel.recoverable
+                        return MissingnessCertificate(
+                            spec.response, spec.indicators, :mar, copy(spec.conditioning_set),
+                            false, :unidentified, [:mar], spec.time_indexed,
+                            sel.note,
+                        )
+                    end
+                end
+            end
         end
         return MissingnessCertificate(
             spec.response, spec.indicators, :mar, copy(spec.conditioning_set),
