@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 400" role="img" aria-labelledby="title desc">
+<title id="title">Two-slice transition (t = 1 to t = 2) of the Miguel &amp; Kremer helminth-attendance CDM</title>
+<desc id="desc">Semi-annual school helminth transmission and attendance transition. Lagged 0-3 km neighbourhood MDA, previous environmental egg reservoir, and previous infection drive current reservoir E(t = 2). Local MDA and current reservoir drive infection I(t = 2), which together with lagged attendance drives school participation A(t = 2).</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#435466"/></marker></defs>
+<rect width="760" height="400" fill="white"/>
+<rect x="18" y="42" width="342" height="312" rx="10" fill="#f7f9fb" stroke="#d9e1e8"/>
+<rect x="398" y="42" width="344" height="312" rx="10" fill="#f7f9fb" stroke="#d9e1e8"/>
+<g fill="#223240" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">
+  <text x="380" y="25">Coupled Helminth Transmission &amp; School Attendance Transition (6-Month Step)</text>
+</g>
+<g fill="#526577" font-family="sans-serif" font-size="12" font-weight="bold" text-anchor="middle">
+  <text x="189" y="64">Previous step · t = 1</text>
+  <text x="570" y="64">Current step · t = 2</text>
+</g>
+<g stroke="#435466" stroke-width="1.8" marker-end="url(#arrow)">
+    <line x1="344.0" y1="324.0" x2="576.0" y2="324.0"/>
+    <line x1="272.0" y1="249.0" x2="272.0" y2="303.0"/>
+    <line x1="344.0" y1="232.0" x2="576.0" y2="232.0"/>
+    <line x1="344.0" y1="216.84" x2="576.0" y2="168.0"/>
+    <line x1="652.0" y1="249.0" x2="652.0" y2="303.0"/>
+    <line x1="164.83" y1="261.0" x2="196.0" y2="252.56"/>
+    <line x1="544.83" y1="261.0" x2="576.0" y2="252.56"/>
+    <line x1="174.0" y1="99.85" x2="576.0" y2="143.71"/>
+    <line x1="272.0" y1="169.0" x2="272.0" y2="211.0"/>
+    <line x1="344.0" y1="152.0" x2="576.0" y2="152.0"/>
+    <line x1="652.0" y1="169.0" x2="652.0" y2="211.0"/>
+  </g><g font-family="sans-serif" text-anchor="middle" font-size="12.5" fill="#182936">
+    <rect x="30.0" y="75.0" width="144" height="34" rx="6" fill="#f3dfb6" stroke="#607488"/>
+    <text x="102" y="96.5">Near MDA (t = 1)</text>
+    <rect x="30.0" y="261.0" width="144" height="34" rx="6" fill="#f3dfb6" stroke="#607488"/>
+    <text x="102" y="282.5">Local MDA (t = 1)</text>
+    <rect x="200.0" y="135.0" width="144" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="272" y="156.5">Reservoir E (t = 1)</text>
+    <rect x="200.0" y="215.0" width="144" height="34" rx="6" fill="#e8f0f6" stroke="#607488"/>
+    <text x="272" y="236.5">Infection I (t = 1)</text>
+    <rect x="200.0" y="307.0" width="144" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="272" y="328.5">Attendance A (t = 1)</text>
+    <rect x="410.0" y="261.0" width="144" height="34" rx="6" fill="#f3dfb6" stroke="#607488"/>
+    <text x="482" y="282.5">Local MDA (t = 2)</text>
+    <rect x="580.0" y="135.0" width="144" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="652" y="156.5">Reservoir E (t = 2)</text>
+    <rect x="580.0" y="215.0" width="144" height="34" rx="6" fill="#e8f0f6" stroke="#607488"/>
+    <text x="652" y="236.5">Infection I (t = 2)</text>
+    <rect x="580.0" y="307.0" width="144" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="652" y="328.5">Attendance A (t = 2)</text>
+  </g>
+  <g font-family="sans-serif" font-size="11.5" fill="#435466">
+    <rect x="82" y="372" width="14" height="12" rx="3" fill="#f3dfb6" stroke="#607488"/><text x="102" y="382">Intervened MDA</text>
+    <rect x="218" y="372" width="14" height="12" rx="3" fill="#f3f4f5" stroke="#607488" stroke-dasharray="3,2"/><text x="238" y="382">Latent egg reservoir</text>
+    <rect x="380" y="372" width="14" height="12" rx="3" fill="#e8f0f6" stroke="#607488"/><text x="400" y="382">Helminth prevalence</text>
+    <rect x="546" y="372" width="14" height="12" rx="3" fill="#def0e9" stroke="#607488"/><text x="566" y="382">School attendance</text>
+  </g>
+</svg>
