@@ -366,14 +366,48 @@ function infer_backdoor_effect(
     )
 end
 
-function infer_backdoor_effect(g::CausalGraph, data, X::Int, Y::Int; kwargs...)
-    return infer_backdoor_effect(g.graph, data, X, Y; kwargs...)
+function infer_backdoor_effect(g::CausalGraph, data, X::Int, Y::Int; node_names=nothing, kwargs...)
+    names = CausalDynamics._resolve_node_names(g, node_names)
+    return infer_backdoor_effect(g.graph, data, X, Y; node_names=names, kwargs...)
 end
 
-function infer_backdoor_effect(g::CausalGraph, X::Int, Y::Int; kwargs...)
+function infer_backdoor_effect(g::CausalGraph, X::Int, Y::Int; node_names=nothing, kwargs...)
     data = CausalDynamics.get_data(g)
     data === nothing && error("CausalGraph has no attached data. Pass `data` explicitly.")
-    return infer_backdoor_effect(g.graph, data, X, Y; kwargs...)
+    names = CausalDynamics._resolve_node_names(g, node_names)
+    return infer_backdoor_effect(g.graph, data, X, Y; node_names=names, kwargs...)
+end
+
+function infer_backdoor_effect(
+    g::AbstractGraph,
+    data,
+    X::Symbol,
+    Y::Symbol;
+    node_names=nothing,
+    kwargs...,
+)
+    names = CausalDynamics._resolve_node_names(g, node_names)
+    xi = CausalDynamics._node_index(g, X, names)
+    yi = CausalDynamics._node_index(g, Y, names)
+    base_graph = g isa CausalGraph ? g.graph : g
+    return infer_backdoor_effect(base_graph, data, xi, yi; node_names=names, kwargs...)
+end
+
+function infer_backdoor_effect(g::CausalGraph, X::Symbol, Y::Symbol; node_names=nothing, kwargs...)
+    data = CausalDynamics.get_data(g)
+    data === nothing && error("CausalGraph has no attached data. Pass `data` explicitly.")
+    return infer_backdoor_effect(g, data, X, Y; node_names=node_names, kwargs...)
+end
+
+function infer_backdoor_effect(
+    scm::CausalDynamics.GraphSCM,
+    data,
+    X::Symbol,
+    Y::Symbol;
+    kwargs...,
+)
+    names = Dict(i => name for (i, name) in enumerate(scm.names))
+    return infer_backdoor_effect(scm.graph, data, X, Y; node_names=names, kwargs...)
 end
 
 end # module

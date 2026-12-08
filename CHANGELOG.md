@@ -17,6 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   reference, alongside missing observations and the retained two-well failure
   case, and records where the local Gaussian surrogate stays reliable.
 
+## [0.8.3] - 2026-12-08
+
+### Added
+
+- **Name-first `infer_backdoor_effect` dispatch:** added `Symbol`,
+  `CausalGraph`, `GraphSCM` (`@scm`), and `DAGMakie.DAGState` (`@dag`) methods
+  for `infer_backdoor_effect` across `CausalDynamicsRxInfer` and
+  `CausalDynamicsDAGMakieExt`.
+
 ## [0.8.2] - 2026-12-07
 
 ### Added

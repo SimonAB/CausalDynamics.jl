@@ -685,6 +685,33 @@ function CausalDynamics.find_minimal_mediator_sets(
     )
 end
 
+function CausalDynamics.infer_backdoor_effect(
+    state::DAGState,
+    data,
+    X::Symbol,
+    Y::Symbol;
+    kwargs...,
+)
+    graph, labels, id_to_idx = _state_bundle(state)
+    xi = _resolve_state_node(id_to_idx, X)
+    yi = _resolve_state_node(id_to_idx, Y)
+    return CausalDynamics.infer_backdoor_effect(
+        graph, data, xi, yi;
+        node_names = _state_node_names(labels),
+        kwargs...,
+    )
+end
+
+function CausalDynamics.infer_backdoor_effect(state::DAGState, data; kwargs...)
+    graph, labels, id_to_idx = _state_bundle(state)
+    xi, yi = _query_exposure_outcome(state, id_to_idx)
+    return CausalDynamics.infer_backdoor_effect(
+        graph, data, xi, yi;
+        node_names = _state_node_names(labels),
+        kwargs...,
+    )
+end
+
 """
     DAGMakie.dagplot_dsep(state::DAGState, x::Symbol, y::Symbol, z=(); kwargs...)
 """

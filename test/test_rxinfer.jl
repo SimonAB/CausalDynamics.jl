@@ -108,5 +108,25 @@ using Test
             @test CausalDynamics.posterior_mean_τ(marginal) ≈ 1.5
             @test CausalDynamics.posterior_mean_τ([marginal]) ≈ 1.5
         end
+
+        # Name-first dispatch for infer_backdoor_effect (Symbol / CausalGraph / GraphSCM)
+        g_sym = DiGraph(3)
+        add_edge!(g_sym, 1, 2); add_edge!(g_sym, 1, 3); add_edge!(g_sym, 2, 3)
+        r_sym = infer_backdoor_effect(g_sym, df, :Z, :Y; node_names = Dict(1 => :Z, 2 => :X, 3 => :Y))
+        @test isfinite(r_sym.τ_mean)
+        cg_sym = CausalGraph(3)
+        add_edge!(cg_sym, 1, 2); add_edge!(cg_sym, 1, 3); add_edge!(cg_sym, 2, 3)
+        set_node_prop!(cg_sym, 1, :name, :Z)
+        set_node_prop!(cg_sym, 2, :name, :X)
+        set_node_prop!(cg_sym, 3, :name, :Y)
+        r_cg = infer_backdoor_effect(cg_sym, df, :X, :Y)
+        scm_rx = @scm begin
+            Z := u
+            X := 0.6 * Z + u
+            Y := 1.5 * X + 0.8 * Z + u
+        end
+        r_scm = infer_backdoor_effect(scm_rx, df, :X, :Y)
+        @test r_cg.τ_mean ≈ r_scm.τ_mean atol = 1e-10
+        @test isfinite(r_scm.τ_mean)
     end
 end
