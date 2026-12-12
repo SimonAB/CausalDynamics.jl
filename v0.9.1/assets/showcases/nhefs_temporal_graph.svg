@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="320" viewBox="0 0 900 320">
+<rect width="100%" height="100%" fill="white"/>
+<defs><marker id="arrow" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto"><polygon points="0 0, 10 3.5, 0 7" fill="#334155"/></marker></defs>
+<rect x="248.0" y="183.0" width="144" height="34" rx="6" fill="#def0e9" stroke="#334155" stroke-width="1.5"/>
+<text x="320" y="204" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a">Weight (t = 1)</text>
+<rect x="648.0" y="183.0" width="144" height="34" rx="6" fill="#def0e9" stroke="#334155" stroke-width="1.5"/>
+<text x="720" y="204" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a">Weight (t = 2)</text>
+<rect x="448.0" y="103.0" width="144" height="34" rx="6" fill="#f3dfb6" stroke="#334155" stroke-width="1.5"/>
+<text x="520" y="124" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a">Quit (t = 2)</text>
+<rect x="48.0" y="103.0" width="144" height="34" rx="6" fill="#f3dfb6" stroke="#334155" stroke-width="1.5"/>
+<text x="120" y="124" text-anchor="middle" font-family="Helvetica, Arial, sans-serif" font-size="12" fill="#0f172a">Quit (t = 1)</text>
+<line x1="186.85032174373868" y1="126.31364149801976" x2="253.14967825626132" y2="193.68635850198024" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="586.8503217437387" y1="126.31364149801976" x2="653.1496782562613" y2="193.68635850198024" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+<line x1="392.0" y1="200.0" x2="648.0" y2="200.0" stroke="#334155" stroke-width="1.5" marker-end="url(#arrow)"/>
+</svg>
