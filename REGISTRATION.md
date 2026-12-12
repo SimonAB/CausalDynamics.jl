@@ -1,9 +1,13 @@
 ## Registration status
 
-Version **0.5.2** is prepared on `main` (pending General registration). It fixes
-the default `skip` in `panel_bridge.jl`, tightens `test_best_practices.jl`,
-untracks `Manifest.toml`, completes docstrings/API docs, and adds `Aqua.jl`,
-Julia `1.12`, and core-only CI coverage.
+Version **0.9.0** is on `main` (commit `b2f7e5c`) and has an open General
+registration PR ([#180122](https://github.com/JuliaRegistries/General/pull/180122)).
+It ships native Graphs.jl identification, direct temporal `identify` from lag
+templates, Julia 1.13 / RxInfer 6 requirements, and drops CausalInference as a
+hard dependency. TagBot should tag `v0.9.0` after AutoMerge.
+
+Version **0.5.2** was prepared earlier on `main` and superseded by later tip
+releases before a dedicated General registration of that patch.
 
 Version **0.5.1** is on General ([#176025](https://github.com/JuliaRegistries/General/pull/176025),
 merged 2026-11-13; tree `af8a72ab0fff4c35748b1e4f0fbd5047f1a93744`)
