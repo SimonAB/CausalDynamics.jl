@@ -1,10 +1,14 @@
 ## Registration status
 
-Version **0.9.0** is on `main` (commit `b2f7e5c`) and has an open General
-registration PR ([#180122](https://github.com/JuliaRegistries/General/pull/180122)).
-It ships native Graphs.jl identification, direct temporal `identify` from lag
-templates, Julia 1.13 / RxInfer 6 requirements, and drops CausalInference as a
-hard dependency. TagBot should tag `v0.9.0` after AutoMerge.
+Version **0.9.1** is prepared on `main` for General registration. It adds
+`diffusion_graphs` and exact linear Gaussian SDE transitions (piecewise inputs,
+initial resets, constant path interventions, and successive windows).
+
+Version **0.9.0** is on General
+([#180122](https://github.com/JuliaRegistries/General/pull/180122), merged
+2026-12-12) at commit `b2f7e5c`. It ships native Graphs.jl identification,
+direct temporal `identify` from lag templates, Julia 1.13 / RxInfer 6
+requirements, and drops CausalInference as a hard dependency.
 
 Version **0.5.2** was prepared earlier on `main` and superseded by later tip
 releases before a dedicated General registration of that patch.
