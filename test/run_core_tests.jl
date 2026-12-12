@@ -23,6 +23,7 @@ using Test
     include("test_identification_api.jl")
     include("test_causal_graph.jl")
     include("test_time_indexed.jl")
+    include("test_direct_temporal.jl")
     include("test_relational.jl")
     include("test_clarity_surface.jl")
     include("test_semantic_contract.jl")

@@ -10,5 +10,5 @@ CausalDynamics = {path = "../.."}
 [compat]
 DataFrames = "1"
 GraphPPL = "4.6"
-RxInfer = "4, 5, 6"
-julia = "1.12, 1.13"
+RxInfer = "6"
+julia = "1.13"

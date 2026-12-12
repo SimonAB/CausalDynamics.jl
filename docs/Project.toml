@@ -1,7 +1,6 @@
 [deps]
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 CausalDynamics = "823b1367-efac-4af0-bbfc-73ee462bce07"
-CausalInference = "8e462317-f959-576b-b3c1-403f26cec956"
 DAGMakie = "4e3bd891-6b6d-4d36-a31e-f0404dd10c7d"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
@@ -13,6 +12,7 @@ CausalDynamics = {path = ".."}
 DAGMakie = {rev = "main", url = "https://github.com/SimonAB/DAGMakie.jl.git"}
 
 [compat]
+julia = "1.13"
 CairoMakie = "0.13, 0.14, 0.15"
 Documenter = "1"
 Graphs = "1"

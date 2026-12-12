@@ -31,10 +31,10 @@ Whitehead glossary terms live in the book
 | Soft interventions | State-dependent treatment rules | `Policy`, `policy` |
 | Interventional means | Monte Carlo g-computation (discrete) | `g_computation` on `DiscreteTimeCDM` |
 | Continuous functionals | Monte Carlo g-computation (SciML) | `ContinuousEffectFunctional`, `g_computation` on `ContinuousCDMSpec` |
-| Time-indexed ID | Unrolled lag DAGs; support-driven node multiplicity | `TemporalNodeSpec`, `TemporalDAGSpec`, `unroll_temporal_dag`, `causal_projection`, `temporal_backdoor_adjustment_set` |
+| Time-indexed ID | Unrolled lag DAGs; support-driven node multiplicity; direct lag-template identification | `TemporalNodeSpec`, `TemporalDAGSpec`, `unroll_temporal_dag`, `causal_projection`, `identify(spec, query; horizon)`, `temporal_backdoor_adjustment_set` / `temporal_backdoor_adjustment_nodes` |
 | Transport ID | Domain covariates in adjustment | `TransportQuery` → `:transport_backdoor` |
 
-**Hard dependencies** stay lean: `Graphs` and `CausalInference` (d-separation, backdoor, and frontdoor adjustment via `gensearch`). IV, path enumeration, SCM/CDM simulation, and estimation bridges are owned here.
+**Core dependencies** are Graphs, PrecompileTools and Julia standard libraries. IV, path enumeration, SCM/CDM simulation, and estimation bridges are owned here.
 
 ## What is optional
 
@@ -72,7 +72,7 @@ Whitehead glossary terms live in the book
 
 ## Façade vs own code
 
-- **Façades over CausalInference:** `d_separated` → `dsep`; backdoor adjustment → CausalInference `gensearch` ([van der Zander et al., 2019](https://arxiv.org/abs/1803.00116)); frontdoor adjustment → `find_frontdoor_adjustment` ([Wienöbst et al., 2024](https://arxiv.org/abs/2211.16468)).
+- **Graphical criteria** use native traversal and adjustment search. The separate reference suite compares results against CausalInference.
 - **Own code:** instruments, path finding, ancestral sets, `GraphSCM`, `DiscreteTimeCDM`, TMLE/RxInfer/DAGMakie/Associations bridges.
 
 ## Version narrative
@@ -82,6 +82,8 @@ Whitehead glossary terms live in the book
 - **0.3** — Associations.jl discovery bridge; `prepare_from_discovery`, OCE → `TemporalDAGSpec`, `MinimalMediatorSets`
 - **0.4** — mediation `moc` and `effect_kind`, wide `CDMPanel` / `simulate_panel`, `ObservationBridge`, `TransportQuery`, hierarchical nesting (`RandomEffectSpec`, `unroll_hierarchical_dag`), missingness masks and certificates (`ObservationMask`, `MissingnessSpec`), representation bridge (`RepresentationSpec`), Lux `MechanismSpec` + `:generative` L3 counterfactuals, `OutcomeKind` / `session_slice`
 - **0.5** — orthogonal temporal semantics (`TemporalSupport`, `FromOnsetSupport`, `ReferentSpec`, `graph_kind`, `causal_projection`), `StructuralConstraintSpec`, `InterventionJustification`, policy `information_set`, experimental relational grounding, RxInfer 4–6 support, and (`0.5.1`) exact known-parameter linear Gaussian filtering, smoothing, and joint trajectory covariance
+- **0.8** — selection recoverability, transition-panel bridges, name-first `@dag` / `@scm` identification, uniform certificate traits
+- **0.9** — native Graphs.jl Bayes-ball / adjustment search (`m_separated`), direct temporal identification from lag templates, Julia 1.13 and RxInfer 6 only; CausalInference retained as an independent reference suite
 
 ## See also
 

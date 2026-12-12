@@ -2,11 +2,10 @@ name = "CausalDynamics"
 uuid = "823b1367-efac-4af0-bbfc-73ee462bce07"
 license = "MIT"
 authors = ["Simon A. Babayan <simon.babayan@glasgow.ac.uk>"]
-version = "0.8.3"
+version = "0.9.0"
 repo = "https://github.com/SimonAB/CausalDynamics.jl.git"
 
 [deps]
-CausalInference = "8e462317-f959-576b-b3c1-403f26cec956"
 Graphs = "86223c79-3864-5bf0-83f7-82e725a168b6"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 PrecompileTools = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
@@ -40,7 +39,6 @@ CausalDynamicsSensitivityExt = ["OrdinaryDiffEq", "SciMLSensitivity"]
 
 [compat]
 Associations = "4"
-CausalInference = "0.12, 0.13, 0.14, 0.15, 0.16, 0.17, 0.18, 0.19"
 ComponentArrays = "0.15"
 DAGMakie = "0.1.11, 0.2, 0.3, 0.4"
 DataFrames = "1"
@@ -56,9 +54,9 @@ PrecompileTools = "1"
 Random = "1"
 SHA = "0.7, 1"
 Statistics = "1"
-RxInfer = "4, 5, 6"
+RxInfer = "6"
 SciMLSensitivity = "7"
-julia = "1.12, 1.13"
+julia = "1.13"
 
 [[author_details]]
 name = "Simon A. Babayan"

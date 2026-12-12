@@ -7,9 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-12
+
 ### Added
 
-- Add experimental scalar known-noise nonlinear state filtering/smoothing,
+- Identify temporal effects directly from lag templates via
+  `identify(::TemporalDAGSpec, ::TemporalEffectQuery; horizon)` and
+  `temporal_backdoor_adjustment_nodes(spec, query; horizon)`. Restrict
+  backdoor search to the endpoints and their ancestors and stream graph
+  fingerprints.
+- Native Bayes-ball and backdoor and frontdoor searches on Graphs.jl DAGs.
+  Add `m_separated` for directed mixed graphs with bidirected edges.
+  CausalInference now runs separately for differential testing.
+
+### Changed
+
+- Require Julia 1.13 and RxInfer 6 for the optional RxInfer extension.
+- Drop CausalInference as a hard dependency; core identification uses
+  Graphs.jl only.
+
+- Experimental scalar known-noise nonlinear state filtering/smoothing,
   joint covariance for one local Gaussian surrogate, and timed continuation.
   The affine limit has an independent Gaussian oracle; nonlinear approximation
   errors use a separately refined grid reference.

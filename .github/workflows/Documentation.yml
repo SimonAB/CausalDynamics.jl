@@ -29,8 +29,6 @@ jobs:
           julia --project=docs -e '
             using Pkg
             Pkg.develop(PackageSpec(path=pwd()))
-            # CausalInference ≥0.19.4 (General) allows GraphMakie 0.5–0.6.
-            Pkg.add("CausalInference")
             # DAGMakie is already declared in docs/Project.toml (and its
             # [sources] entry pins the documentation-compatible repository).
             # Re-adding it here can make Julia 1.13 retain a stale path entry

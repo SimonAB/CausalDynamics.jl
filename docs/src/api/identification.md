@@ -4,12 +4,18 @@
 CurrentModule = CausalDynamics
 ```
 
-Backdoor and frontdoor adjustment search delegate to
-[CausalInference.jl](https://github.com/mschauer/CausalInference.jl).
+CausalDynamics tests separation by [Bayes-ball](https://arxiv.org/abs/1301.7412).
+It searches a DAG directly, including a temporally unrolled DAG. For a single
+backdoor set, the search removes redundant parents of the exposure.
+For frontdoor adjustment it repeatedly discards candidates with open
+backdoor paths, then checks interception of all directed paths. The repeated
+passes can cost more than the linear-time algorithm cited below.
+The full enumeration routines prune infeasible branches and can return
+exponentially many sets. A minimal set need not be unique.
 The graphical criteria originate with [Pearl (1995)](https://doi.org/10.1093/biomet/82.4.669).
 The backdoor routines draw on the search framework of
 [van der Zander, Liśkiewicz & Textor (2019)](https://doi.org/10.1016/j.artint.2018.12.006).
-Frontdoor search draws on
+For an alternative frontdoor algorithm see
 [Wienöbst, van der Zander & Liśkiewicz (2024)](https://doi.org/10.1609/aaai.v38i18.30043).
 See [References](../references.md) for full citations and open copies.
 

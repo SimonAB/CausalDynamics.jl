@@ -46,7 +46,7 @@ CausalDynamics composes with, rather than competes against, the packages below.
 | Need | Reach for | Why |
 |------|-----------|-----|
 | Learn a DAG from data (PC, OCE) | [Associations.jl](https://juliadynamics.github.io/Associations.jl/stable/) | Optional weakdep bridge (`infer_pc_graph`, `infer_oce_temporal_spec`); see [Associations integration](ASSOCIATIONS_INTEGRATION.md) |
-| Learn a DAG from data (legacy Julia PC) | [CausalInference.jl](https://github.com/mschauer/CausalInference.jl) | `pcalg`; we use CausalInference for d-separation and backdoor primitives |
+| Learn a DAG from data (legacy Julia PC) | [CausalInference.jl](https://github.com/mschauer/CausalInference.jl) | `pcalg`, available separately |
 | Solve ODEs / SDEs / UDEs | [SciML](https://sciml.ai/), [UniversalDiffEq.jl](https://github.com/Jack-H-Buckner/UniversalDiffEq.jl) | We supply structure and `do(·)` semantics, not integrators — see [SciML recipes](SCIML_INTEGRATION.md) |
 | Continuous MTP / LMTP estimation | [CausalTargeted.jl](https://simonab.github.io/CausalTargeted.jl/dev/) | Consumes `IdentificationResult`; see its [comparison](https://simonab.github.io/CausalTargeted.jl/dev/comparison/) |
 | Doubly robust point-treatment TMLE | [TMLE.jl](https://github.com/TARGENE/TMLE.jl) | We identify the adjustment set; TMLE estimates ([integration](integration.md)) |
@@ -78,7 +78,7 @@ CausalDynamics composes with, rather than competes against, the packages below.
 - **Time-indexed identification** — [`unroll_temporal_dag`](@ref) turns a lag
   specification into a static DAG so ordinary backdoor logic covers lagged confounding
 - **Soft interventions** — [`Policy`](@ref) supports treatment rules that react to state
-- **Lean core** — hard dependencies are `Graphs` and `CausalInference` only
+- **Lean core** — hard dependencies are `Graphs`, `PrecompileTools` and standard libraries
 
 ## What is deliberately absent
 

@@ -53,7 +53,7 @@ end
     TemporalEffectQuery(treatment, outcome, t_treat, t_outcome)
 
 Total effect of `treatment` at time `t_treat` on `outcome` at `t_outcome`
-after unrolling a [`TemporalDAGSpec`](@ref).
+on a [`TemporalDAGSpec`](@ref) or its explicit unrolling.
 """
 struct TemporalEffectQuery{T} <: CausalQuery
     treatment::T

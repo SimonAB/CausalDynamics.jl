@@ -19,11 +19,8 @@ end
 Return `true` when `M` is a valid frontdoor adjustment set for the effect of `X` on
 `Y`.
 
-Delegates to
-[`CausalInference.find_frontdoor_adjustment`](https://mschauer.github.io/CausalInference.jl/latest/)
-with ``I = R = M`` (exact-set check). Uses the general frontdoor search of
-[Wienöbst et al. (2024)](https://arxiv.org/abs/2211.16468) via CausalInference
-`gensearch` (see also van der Zander et al., 2019 for backdoor listing).
+Test the three frontdoor conditions jointly. See [Wienöbst et al.
+(2024)](https://arxiv.org/abs/2211.16468) for linear-time alternatives.
 """
 function frontdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int, M)
     validate_causal_graph(g)
@@ -34,70 +31,75 @@ function frontdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int, M)
         check_node_index!(g, m; label = "Mediator")
     end
 
-    result = CausalInference.find_frontdoor_adjustment(
-        g,
-        Set([X]),
-        Set([Y]),
-        M_set,
-        M_set,
-    )
-    return result !== false && result == M_set
+    return _frontdoor_maximum(g, X, Y, M_set) == M_set
+end
+
+# Remove all candidates with an open backdoor from X. Then remove those
+# connected to Y given X with the remaining candidates’ outgoing edges
+# absent. Each deletion restores edges, so existing active paths persist.
+# At convergence the largest admissible set must intercept every X→Y path.
+function _frontdoor_maximum(g, x, y, allowed)
+    connected = _active_trail(g, (x,), (), (x,))
+    candidates = Set{Int}(v for v in allowed if v != x && v != y && !connected[v])
+    while !isempty(candidates)
+        open = _active_trail(g, (y,), (x,), candidates)
+        n = length(candidates)
+        filter!(v -> !open[v], candidates)
+        n == length(candidates) && break
+    end
+    seen = falses(nv(g))
+    stack = [x]
+    while !isempty(stack)
+        v = pop!(stack)
+        v == y && return nothing
+        (seen[v] || v in candidates) && continue
+        seen[v] = true
+        append!(stack, outneighbors(g, v))
+    end
+    return candidates
 end
 
 """
     find_frontdoor_adjustment_set(g, X, Y)
 
-Find a frontdoor adjustment set for the effect of `X` on `Y`.
-
-Delegates to
-[`CausalInference.find_frontdoor_adjustment`](https://mschauer.github.io/CausalInference.jl/latest/).
-Returns `nothing` when no valid set exists (`false` from CausalInference).
+Return the largest frontdoor set or `nothing` if no set is admissible.
 """
 function find_frontdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int)
     validate_causal_graph(g)
     check_node_indices!(g, X, Y)
-
-    adj = CausalInference.find_frontdoor_adjustment(g, Set([X]), Set([Y]))
-    adj === false && return nothing
-    return Set{Int}(adj)
+    return _frontdoor_maximum(g, X, Y, vertices(g))
 end
 
 """
     find_min_frontdoor_adjustment_set(g, X, Y)
 
-Find an inclusion-minimal frontdoor adjustment set, or `nothing` if none exists.
-
-Delegates to
-[`CausalInference.find_min_frontdoor_adjustment`](https://mschauer.github.io/CausalInference.jl/latest/).
+Find an inclusion-minimal frontdoor set by testing feasibility after
+excluding each candidate. Several vertices may need to be dropped together.
 """
 function find_min_frontdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int)
-    validate_causal_graph(g)
-    check_node_indices!(g, X, Y)
-
-    adj = CausalInference.find_min_frontdoor_adjustment(g, Set([X]), Set([Y]))
-    adj === false && return nothing
-    return Set{Int}(adj)
+    current = find_frontdoor_adjustment_set(g, X, Y)
+    isnothing(current) && return nothing
+    for v in sort!(collect(current))
+        v in current || continue
+        smaller = _frontdoor_maximum(g, X, Y, setdiff(current, (v,)))
+        isnothing(smaller) || (current = smaller)
+    end
+    return current
 end
 
 """
     list_frontdoor_adjustment_sets(g, X, Y)
 
-List all frontdoor adjustment sets for the effect of `X` on `Y`.
-
-Delegates to
-[`CausalInference.list_frontdoor_adjustment`](https://mschauer.github.io/CausalInference.jl/latest/).
-This can materialise exponentially many sets on dense graphs; prefer
-[`find_frontdoor_adjustment_set`](@ref), [`find_min_frontdoor_adjustment_set`](@ref),
-or [`find_frontdoor_mediators`](@ref) when a single set or singleton mediators
-suffice.
+List all frontdoor adjustment sets. Output can be exponential. Prefer
+[`find_frontdoor_adjustment_set`](@ref) for a single solution.
 """
 function list_frontdoor_adjustment_sets(g::AbstractGraph, X::Int, Y::Int)
-    validate_causal_graph(g)
-    check_node_indices!(g, X, Y)
-
-    return [
-        Set{Int}(z) for z in CausalInference.list_frontdoor_adjustment(g, Set([X]), Set([Y]))
-    ]
+    maximal = find_frontdoor_adjustment_set(g, X, Y)
+    isnothing(maximal) && return Set{Int}[]
+    return _enumerate_adjustments(maximal) do required, allowed
+        witness = _frontdoor_maximum(g, X, Y, allowed)
+        !isnothing(witness) && issubset(required, witness)
+    end
 end
 
 """
@@ -114,16 +116,11 @@ function find_frontdoor_mediators(g::AbstractGraph, X::Int, Y::Int)
     validate_causal_graph(g)
     check_node_indices!(g, X, Y)
 
-    X_set = Set([X])
-    Y_set = Set([Y])
-    candidates = setdiff(Set(vertices(g)), union(X_set, Y_set))
     mediators = Set{Int}[]
-    for m in candidates
-        M = Set([m])
-        result = CausalInference.find_frontdoor_adjustment(g, X_set, Y_set, M, M)
-        if result !== false && result == M
-            push!(mediators, M)
-        end
+    for m in vertices(g)
+        m in (X, Y) && continue
+        M = Set{Int}([m])
+        _frontdoor_maximum(g, X, Y, M) == M && push!(mediators, M)
     end
     return mediators
 end

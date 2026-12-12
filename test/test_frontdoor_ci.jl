@@ -1,4 +1,4 @@
-@testset "Frontdoor via CausalInference" begin
+@testset "Native frontdoor search against CausalInference fixtures" begin
     # CausalInference gensearch fixtures (g1, g2)
     g1 = SimpleDiGraph(Edge.([(1, 2), (2, 3), (3, 4), (5, 1), (6, 5), (6, 4), (1, 7)]))
     g2 = SimpleDiGraph(Edge.([(1, 3), (3, 6), (2, 5), (5, 8), (6, 7), (7, 8), (1, 4), (2, 4), (4, 6), (4, 8)]))
@@ -46,4 +46,18 @@
     add_edge!(g_invalid, 3, 4)
     add_edge!(g_invalid, 1, 3)
     @test !frontdoor_adjustment_set(g_invalid, 2, 4, [3])
+end
+
+@testset "Mixed graph separation" begin
+    g = DiGraph(4)
+    add_edge!(g, 2, 4)
+    arcs = [(1, 2), (2, 3)]
+    @test m_separated(g, arcs, 1, 3, Int[])
+    @test !m_separated(g, arcs, 1, 3, [2])
+    @test !m_separated(g, arcs, 1, 3, [4])
+    @test !m_separated(g, arcs, 1, 4, Int[])
+    @test m_separated(g, arcs, 1, 4, [2])
+    @test_throws ArgumentError m_separated(g, arcs, 1, 3, [5])
+    @test_throws ArgumentError m_separated(g, [(2, 2)], 1, 3, [])
+    @test ne(g) == 1 && nv(g) == 4
 end

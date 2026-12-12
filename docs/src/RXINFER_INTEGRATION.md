@@ -79,9 +79,7 @@ represented as a GraphPPL Delta factor:
 }
 ```
 
-This is the RxInfer 6 notation. The extension selects the same linearisation
-through `meta` on RxInfer 4 and 5, so callers use the same package API across
-these versions. See the [RxInfer migration guide](https://github.com/ReactiveBayes/RxInfer.jl/blob/main/docs/src/manuals/migration/v5-to-v6.md).
+The extension passes the linearisation through the RxInfer 6 `algorithm` keyword. See the [RxInfer migration guide](https://github.com/ReactiveBayes/RxInfer.jl/blob/main/docs/src/manuals/migration/v5-to-v6.md).
 
 RxInfer therefore performs Gaussian variational message passing with local
 linearisation of the cubic drift; this is a nonlinear factor rather than a
@@ -136,20 +134,12 @@ Docstrings live on the [Integrations API](api/integration.md) page.
 Optional weak dependencies: `GraphPPL`, `RxInfer`, `DataFrames`. They are
 **not** required for core `CausalDynamics`.
 
-On Julia 1.13, `CausalTargeted` + `CausalDynamics` resolve with RxInfer 4, 5,
-and 6 under the package compat bounds; the CDCS book environment has resolved
-and tested RxInfer 6. Julia 1.12 remains supported by the package compat bounds.
-**PrettyTables** enters only transitively (via `DataFrames` / MLJ) at **2.x**,
-matching RxInfer’s weak `PrettyTablesExt`. Neither owned package pins
+The extension requires RxInfer 6 on Julia 1.13 or later. Neither owned package pins
 PrettyTables.
 
 The CDCS book environment lists `RxInfer` explicitly and is the reference
 unified stack for stress notebooks
 ([CausalTargeted stress validation](https://github.com/SimonAB/CausalTargeted.jl/blob/main/docs/src/stress_validation.md)).
-
-If `Pkg.resolve()` fails in an older or heavily pinned application environment,
-check for stale `Manifest.toml` pins (such as `PrettyTables` 1.x) or cap
-`Graphs` at `1.13` if RxInfer 5.x clashes with `DataStructures` 0.19.
 
 ## Further reading
 

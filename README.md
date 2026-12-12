@@ -19,7 +19,7 @@ optional variational backdoor inference via RxInfer / GraphPPL.
 **Design principles:** [DESIGN.md](DESIGN.md) · [BOUNDARIES.md](BOUNDARIES.md) ·
 [ecosystem](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/DESIGN_PRINCIPLES.md)
 
-> On the Julia **General** registry (`Pkg.add("CausalDynamics")`). Requires Julia **1.12+**.
+> On the Julia **General** registry (`Pkg.add("CausalDynamics")`). Requires Julia **1.13+**.
 > Registry tracking: [REGISTRATION.md](REGISTRATION.md).
 
 ## Installation
@@ -55,8 +55,6 @@ Pkg.add("DAGMakie")
 using DAGMakie, CairoMakie
 ```
 
-Registry CausalDynamics + DAGMakie resolve together with GraphMakie **≥0.6.6**
-(CausalInference **≥0.19.4** widened the GraphMakie weakdep to `"0.5, 0.6"`).
 Book authoring uses registry GraphMakie 0.6.6; DAGMakie owns causal-specific
 label alignment and related figure behaviour.
 
@@ -126,10 +124,19 @@ intervened = simulate_scm(intervene(scm, Do(:X => 10.0)), U)
 Full matrices: [ECOSYSTEM_COMPARISON.md](https://github.com/SimonAB/causal-dynamics-book/blob/main/packages/ECOSYSTEM_COMPARISON.md) ·
 [Documenter comparison](https://simonab.github.io/CausalDynamics.jl/dev/comparison/).
 
+## Temporal adjustment
+
+For a single effect, `identify(spec, query; horizon = T)` accepts a
+`TemporalDAGSpec` and a `TemporalEffectQuery`. It constructs only the
+ancestral graph needed for adjustment and streams the full graph digest.
+Use `temporal_backdoor_adjustment_nodes(spec, query; horizon = T)` for
+adjustment alone. Reuse an existing unrolling for repeated queries.
+See the [worked example](https://simonab.github.io/CausalDynamics.jl/dev/api/time_graphs/#Direct-temporal-identification).
+
 ## Testing and validation
 
 CI runs `Pkg.test()` on Julia **1.13** (macOS and Ubuntu), with focused state
-inference checks on Julia **1.12/1.13** and RxInfer **4/5/6**. Package `test/`
+inference checks on Julia **1.13** and RxInfer **6**. Package `test/`
 is the merge gate; Quarto stress notebooks are pre-ship / methods probes (see
 [STRESS.md](STRESS.md)). Default `Pkg.test` is contract-focused; set
 `UNIT_STRESS=1` to also run large-panel / Monte Carlo representation recovery
@@ -139,7 +146,7 @@ in `test/test_representation.jl`.
 |-----------|------------------|-------|
 | **Unit / API** | d-separation, backdoor / frontdoor / IV, typed `identify`, SCM / discrete-time CDM, observation masks, Structural / Dynamical missingness, `RepresentationSpec`, mechanisms (static / ODE / generative), policies, transport queries, temporal unrolling | `test/` |
 | **Synthetic recovery** | SCM intervention vs factual, OLS slope checks, linear representation oracle, Lux mechanism training, incomplete panels | `test/test_scm.jl`, `test/test_representation.jl`, `test/test_mechanism*.jl`, `test/test_cdm.jl` |
-| **Integration / extensions** | TMLE bridge, CausalInference frontdoor, SciML ODE parents, RxInfer (optional), Associations / PC discovery, Lux weakdep | `test/test_integration.jl`, `test/test_frontdoor_ci.jl`, `test/test_sciml.jl`, `test/test_rxinfer.jl`, `test/test_discovery.jl` |
+| **Integration / extensions** | TMLE bridge, native frontdoor, SciML ODE parents, RxInfer (optional), Associations / PC discovery, Lux weakdep | `test/test_integration.jl`, `test/test_frontdoor_ci.jl`, `test/test_sciml.jl`, `test/test_rxinfer.jl`, `test/test_discovery.jl` |
 | **Reference concordance** | Interventional embedding entropy vs MATLAB reference port | `test/test_iee.jl`, `test/reference_iee_matlab.jl` |
 | **Edge / contract tests** | Invalid inputs, MNAR refusal, certificate separation, dense frontdoor graphs | `test/test_missingness_*.jl`, `test/test_clarity_surface.jl` |
 | **Opt-in unit stress** | Large $n\times p$ encode and Monte Carlo oracle rates (`UNIT_STRESS=1`) | `test/test_representation.jl` |
@@ -175,7 +182,7 @@ and [validation](docs/NONLINEAR_STATE_VALIDATION.md), including a two-well case
 where the Gaussian covariance is substantially inaccurate.
 
 - **[TMLE.jl](https://github.com/TARGENE/TMLE.jl)** — identify adjustment sets, then estimate CM / ATE / AIE (`prepare_for_tmle`)
-- **[RxInfer](https://github.com/ReactiveBayes/RxInfer.jl) / [GraphPPL](https://github.com/ReactiveBayes/GraphPPL.jl)** — optional extension for variational backdoor heads (RxInfer 4–6; RxInfer 6 is tested in the CDCS book environment)
+- **[RxInfer](https://github.com/ReactiveBayes/RxInfer.jl) / [GraphPPL](https://github.com/ReactiveBayes/GraphPPL.jl)** — optional extension for variational backdoor heads (RxInfer 6)
 - **[DAGMakie.jl](https://github.com/SimonAB/DAGMakie.jl)** — optional extension for DAG figures (`plot_causal_graph`, `plot_backdoor_paths`, …)
 - **[Associations.jl](https://github.com/JuliaDynamics/Associations.jl)** — optional PC / OCE discovery bridge
 - **Representation bridge** — `RepresentationSpec` / `encode_to_panel` compress high-dim tensors (spectra, images) to low-dim **code** columns for identification and estimation (no Flux/Lux hard dependency; user-supplied encoder). Example: `examples/representation_bridge.jl`.
@@ -217,11 +224,10 @@ Estimation-layer citations live in
 Developed in the [CDCS Julia package set](https://github.com/SimonAB/causal-dynamics-book/tree/main/packages).
 Maintainer: [Simon A. Babayan](https://orcid.org/0000-0002-4949-1117).
 
-Graphical identification builds on Pearl’s structural framework and on the
-adjustment algorithms exposed by
-[CausalInference.jl](https://github.com/mschauer/CausalInference.jl)
-(`gensearch`; van der Zander, Liśkiewicz & Textor, 2019; Wienöbst, van der
-Zander & Liśkiewicz, 2024). Optional discovery and estimation bridges reuse
+Native graphical identification uses Graphs.jl. The reference tests compare
+separation and adjustment against [CausalInference.jl](https://github.com/mschauer/CausalInference.jl),
+which also supplied the original frontdoor regression fixtures.
+Optional discovery and estimation bridges reuse
 [Associations.jl](https://github.com/JuliaDynamics/Associations.jl) and
 [TMLE.jl](https://github.com/TARGENE/TMLE.jl). Closest R companions for
 graphical modelling are [dagitty](https://cran.r-project.org/package=dagitty)
@@ -234,7 +240,7 @@ This package provides Julia-native implementations of the following papers
 
 - Pearl (2009). *Causality* (2nd ed.). Cambridge University Press — d-separation, `do(·)`, adjustment
 - Shpitser & Pearl (2006). Identification of joint interventional distributions. *AAAI*
-- van der Zander, Liśkiewicz & Textor (2019). Separators and adjustment sets. *Artificial Intelligence*. [arXiv:1803.00116](https://arxiv.org/abs/1803.00116) — backdoor listing via CausalInference `gensearch`
+- van der Zander, Liśkiewicz & Textor (2019). Separators and adjustment sets. *Artificial Intelligence*. [arXiv:1803.00116](https://arxiv.org/abs/1803.00116) — ancestral separators
 - Wienöbst, van der Zander & Liśkiewicz (2024). Linear-time front-door adjustment. *AAAI*. [arXiv:2211.16468](https://arxiv.org/abs/2211.16468)
 - Pearl (2001); Robins & Greenland (1992); VanderWeele (2015). Mediation identification (`MediationQuery`)
 

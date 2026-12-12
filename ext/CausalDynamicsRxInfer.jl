@@ -140,13 +140,10 @@ end
 
 """Select the transition approximation using the installed RxInfer interface."""
 function transition_inference_options()
-    # GraphPPL constructs the same specification for RxInfer's old `meta`
-    # and new `algorithm` keyword. The method alone avoids removed DeltaMeta.
     specification = GraphPPL.@meta begin
         bistable_transition() -> Linearization()
     end
-    return isdefined(RxInfer, :DeltaApproximation) ?
-        (; algorithm = specification) : (; meta = specification)
+    return (; algorithm = specification)
 end
 
 """Return the mean and variance encoded by a Gaussian RxInfer marginal."""

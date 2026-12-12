@@ -16,7 +16,7 @@ Source release **0.5.0** is on General ([#175631](https://github.com/JuliaRegist
 
 CausalDynamics.jl is on the Julia **General** registry.
 
-Install: `Pkg.add("CausalDynamics")`. Requires Julia **1.12+**.
+Install: `Pkg.add("CausalDynamics")`. The development branch requires Julia **1.13+**.
 
 | Version | Status |
 |---------|--------|
@@ -75,7 +75,7 @@ contains **0.4.7**, and TagBot tagged `v0.4.7` at `b53d8f1`.
 
 1. **DAGMakie on General** — `0.1.11` is registered; required by the
    temporal plotting extension (`dagplot_temporal`).
-2. **CausalInference on General** — hard dep; local CDCS fork is optional for development.
+2. **CausalInference on General** — independent reference for the graph comparison job only.
 3. **Core tests pass without DAGMakie** in default `[targets] test`.
 4. **No `[sources]`** in `Project.toml` (path deps are CDCS-only).
 

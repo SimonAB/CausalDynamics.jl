@@ -3,8 +3,8 @@
 
 Find a valid backdoor adjustment set for estimating the causal effect of `X` on `Y`.
 
-Delegates to `CausalInference.find_min_backdoor_adjustment`. Returns `nothing` if
-no valid set exists (`false` from CausalInference).
+Start with the parents of X and discard redundant vertices in the backdoor
+graph. Returns an inclusion-minimal set or `nothing` if none exists.
 
 # Arguments
 - `g`: Directed acyclic graph
@@ -18,9 +18,15 @@ function backdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int)
     validate_causal_graph(g)
     check_node_indices!(g, X, Y)
 
-    adj = CausalInference.find_min_backdoor_adjustment(g, X, Y)
-    adj === false && return nothing
-    return Set{Int}(adj)
+    parents = Set{Int}(inneighbors(g, X))
+    (X == Y || Y in parents) && return nothing
+    # Within the ancestors of the endpoints, d-separation is separation in
+    # one fixed moral graph, so a single deletion pass suffices.
+    for v in inneighbors(g, X)
+        delete!(parents, v)
+        _active_trail(g, (X,), parents, (X,))[Y] && push!(parents, v)
+    end
+    return parents
 end
 
 """

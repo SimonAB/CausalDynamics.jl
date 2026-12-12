@@ -9,8 +9,7 @@ with [`Do`](@ref) replaces assignments for interventional simulation;
 [`compute_counterfactual`](@ref) compares alternatives under shared exogenous
 inputs. [`DiscreteTimeCDM`](@ref) represents discrete-time trajectories.
 Graph operations and identification certificates are also available without
-specifying mechanisms. Identification façades use
-[CausalInference.jl](https://github.com/mschauer/CausalInference.jl).
+specifying mechanisms. Native graph traversals operate on Graphs.jl DAGs.
 
 # Examples
 
@@ -46,7 +45,6 @@ empirical support checks.
 module CausalDynamics
 
 using Graphs
-using CausalInference
 using LinearAlgebra
 using Random
 using SHA
@@ -87,6 +85,7 @@ include("identification/boosted_control_functions.jl")
 include("identification/adjustment.jl")
 include("identification/do_calculus.jl")
 include("identification/identify.jl")
+include("identification/direct_temporal.jl")
 include("identification/selection_id.jl")
 include("identification/transport.jl")
 include("identification/path_mediators.jl")

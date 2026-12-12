@@ -15,6 +15,7 @@ unambiguously when the plotting extension is loaded.
 
 ```@docs
 d_separated
+m_separated
 get_ancestors
 get_descendants
 get_parents

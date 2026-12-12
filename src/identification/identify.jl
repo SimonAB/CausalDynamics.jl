@@ -354,21 +354,25 @@ function identify(
     else
         nothing
     end
-    # Expose baseline symbols (variable component of temporal nodes).
-    temporal_nodes = temporal_nodes === nothing ?
-        Tuple{Symbol, Union{Nothing, Int}}[] :
-        Tuple{Symbol, Union{Nothing, Int}}[node for node in temporal_nodes]
-    adj_syms = sort!(unique([var for (var, _) in temporal_nodes]))
     miss = _missingness_cert(missingness; graph = g, node_names = nothing)
+    return _temporal_result(unrolling.spec, query, temporal_nodes, graph_fingerprint(g),
+        proj.constraints, miss)
+end
+
+function _temporal_result(spec, query, nodes, hash, constraints, miss)
+    identifiable = nodes !== nothing
+    temporal_nodes = Tuple{Symbol, Union{Nothing, Int}}[]
+    identifiable && append!(temporal_nodes, nodes)
+    adj_syms = sort!(unique(Symbol[var for (var, _) in temporal_nodes]))
     fingerprint = semantic_fingerprint(
-        [(n.name, n.temporal_support, n.value_representation, n.referent_id) for n in unrolling.spec.nodes],
-        [(e.parent, e.child, e.lag, e.relation_kind) for e in unrolling.spec.edges],
+        [(n.name, n.temporal_support, n.value_representation, n.referent_id) for n in spec.nodes],
+        [(e.parent, e.child, e.lag, e.relation_kind) for e in spec.edges],
         query.treatment, query.outcome, query.t_treat, query.t_outcome,
-        proj.constraints,
+        constraints,
     )
     return IdentificationResult(
         query = query,
-        graph_hash = graph_fingerprint(g),
+        graph_hash = hash,
         adjustment = adj_syms,
         mediators = Symbol[],
         moc = Symbol[],

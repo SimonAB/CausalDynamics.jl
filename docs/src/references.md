@@ -5,12 +5,12 @@ Literature underpinning CausalDynamics.jl. BibTeX keys match the CDCS book
 where possible. For estimation (LMTP, mediation TMLE, Super Learner), see also
 [CausalTargeted.jl references](https://github.com/SimonAB/CausalTargeted.jl/blob/main/docs/src/references.md).
 
-## Adjustment-set algorithms (CausalInference / gensearch)
+## Separation and adjustment
 
-CausalDynamics delegates backdoor and frontdoor adjustment to
-[CausalInference.jl](https://github.com/mschauer/CausalInference.jl) `gensearch`.
-Literature underpinning those algorithms:
+The reference tests use [CausalInference.jl](https://github.com/mschauer/CausalInference.jl) for comparison.
 
+- Shachter, R. D. (1998). [Bayes-Ball](https://arxiv.org/abs/1301.7412). UAI, 480–487. Key `shachter1998bayesball`.
+- Richardson, T. (2003). [Markov properties for acyclic directed mixed graphs](https://doi.org/10.1111/1467-9469.00323). Scandinavian Journal of Statistics, 30, 145–157. Key `richardson2003markov`.
 - Shpitser, I., VanderWeele, T., & Robins, J. M. (2010). On the validity of covariate adjustment for estimating causal effects. In *Proceedings of the Twenty-Sixth Conference on Uncertainty in Artificial Intelligence (UAI)*. — key `shpitser2010validity` ([arXiv:1203.3515](https://arxiv.org/abs/1203.3515))
 
 - van der Zander, B., Liśkiewicz, M., & Textor, J. (2019). Separators and adjustment sets in causal graphs: complete criteria and an algorithmic framework. *Artificial Intelligence*, *270*, 1–40. [doi:10.1016/j.artint.2018.12.006](https://doi.org/10.1016/j.artint.2018.12.006) — key `vanderzander2019separators` ([arXiv:1803.00116](https://arxiv.org/abs/1803.00116))
@@ -94,7 +94,7 @@ Discovery outputs feed **sensitivity** comparisons in CausalTargeted
 ## Related packages
 
 - **Graphs.jl** — graph data structures
-- **CausalInference.jl** — d-separation / backdoor façades used internally
+- **CausalInference.jl** — independent reference for graphical criteria
 - **CausalTargeted.jl** — LMTP / mediation estimation consuming `IdentificationResult`
 - **DAGMakie.jl** — DAG visualisation
 - **Associations.jl** — optional discovery bridge

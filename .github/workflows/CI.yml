@@ -56,51 +56,24 @@ jobs:
             include(joinpath(package_path, "test", "test_nonlinear_reference.jl"))
           '
 
-  linear-state-compatibility-matrix:
-    name: State inference matrix - Julia ${{ matrix.version }} - RxInfer ${{ matrix.rxinfer }}
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+  graph-reference:
+    name: Graphical criteria against CausalInference
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - version: '1.13'
-            rxinfer: '4'
-          - version: '1.13'
-            rxinfer: '5'
-          - version: '1.12'
-            rxinfer: '4'
-          - version: '1.12'
-            rxinfer: '5'
-          - version: '1.12'
-            rxinfer: '6'
     steps:
       - uses: actions/checkout@v7
       - uses: julia-actions/setup-julia@v3
         with:
-          version: ${{ matrix.version }}
+          version: '1.13'
       - uses: julia-actions/cache@v3
-      - name: Test exact linear Gaussian states with registered dependencies
-        env:
-          RXINFER_VERSION: ${{ matrix.rxinfer }}
-          JULIA_PKG_PRECOMPILE_AUTO: '0'
+      - name: Compare small DAGs with the reference implementation
         run: |
-          julia --startup-file=no --project=. --threads=auto -e '
+          julia --startup-file=no --threads=auto -e '
             using Pkg
-            package_path = pwd()
             Pkg.activate(temp=true)
-            Pkg.develop(PackageSpec(path=package_path))
-            Pkg.add([
-              PackageSpec(name="RxInfer", version=ENV["RXINFER_VERSION"]),
-              PackageSpec(name="GraphPPL"),
-              PackageSpec(name="DataFrames"),
-            ])
-            Pkg.status()
-            include(joinpath(package_path, "test", "test_rxinfer_activation.jl"))
-            include(joinpath(package_path, "test", "test_linear_state_space.jl"))
-            include(joinpath(package_path, "test", "test_nonlinear_state_space.jl"))
-            include(joinpath(package_path, "test", "test_nonlinear_reference.jl"))
+            Pkg.develop(path=pwd())
+            Pkg.add(["Graphs", "Test", "Random"])
+            Pkg.add(PackageSpec(name="CausalInference", version="0.19.4"))
+            include("test/graph_reference.jl")
           '
 
   core-only:
@@ -138,9 +111,6 @@ jobs:
           - version: '1.13'
             os: ubuntu-latest
             coverage: true
-          - version: '1.12'
-            os: ubuntu-latest
-            coverage: false
           - version: '1.13'
             os: macos-latest
             coverage: false
@@ -151,7 +121,6 @@ jobs:
           version: ${{ matrix.version }}
       - uses: julia-actions/cache@v3
       # Optional DAGMakie extension (not in default Project.toml [targets] test).
-      # CausalInference ≥0.19.4 allows GraphMakie 0.6; DAGMakie from General.
       - name: Test with optional DAGMakie
         env:
           CI_COVERAGE: ${{ matrix.coverage }}

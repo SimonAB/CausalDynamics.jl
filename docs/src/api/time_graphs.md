@@ -52,6 +52,46 @@ temporal_node_label
 is_single_node
 ```
 
+## Direct temporal identification
+
+For a single query, specify the two occasions and pass the lag templates to
+[`identify`](@ref). Here the state at treatment time affects both treatment
+and the outcome one step later.
+
+```@example direct_temporal
+using CausalDynamics
+spec = TemporalDAGSpec([:state, :treatment, :outcome],
+    [(:state, :state, 1), (:state, :treatment, 0),
+     (:state, :outcome, 1), (:treatment, :outcome, 1)])
+q = TemporalEffectQuery(:treatment, :outcome, 1, 2)
+adjust = temporal_backdoor_adjustment_nodes(spec, q; horizon = 100)
+@assert adjust == Set([(:state, 1)])
+cert = identify(spec, q; horizon = 100)
+ref = identify(unroll_temporal_dag(spec, 100), q)
+@assert cert.graph_hash == ref.graph_hash
+@assert cert.semantic_fingerprint == ref.semantic_fingerprint
+cert.temporal_nodes
+```
+
+In a DAG, the parents of the exposure are ancestors of the query endpoints.
+Testing subsets of these parents therefore needs only the ancestral graph
+of those endpoints, by the ancestral separation criterion
+([van der Zander et al., 2019](https://doi.org/10.1016/j.artint.2018.12.006)).
+The search retains the original vertex order when pruning redundant parents.
+The same assumptions about measured confounding and the lag structure apply
+to both routes. A late query in a recurrent model may still need the entire
+preceding history.
+
+The default horizon is the later query occasion. Supply a longer horizon
+when the specification contains later onsets or when comparing with a longer
+explicit unrolling. The adjustment-only call avoids hashing the full graph.
+A certificate streams the ordered causal edges and records non-causal
+constraints across the full horizon. Its cost still grows with the window.
+Prefer an existing unrolling for repeated queries on the same graph.
+Explicit windows (`times` or `start_time`), extra edge keywords and
+missingness requests use the explicit route. Edge scopes declared in
+the specification itself work directly.
+
 ## Projection, provenance and identification
 
 ```@docs

@@ -26,17 +26,16 @@ CausalDynamics answers **what is identifiable and how state evolves**; it does n
 - Queries (`TotalEffectQuery`, `MediationQuery`, `TemporalEffectQuery`, …) are stable, serialisable intent objects.
 - **`prepare_for_tmle`** and similar bridges delegate to `identify`; do not fork parallel ID logic.
 
-### Façade where upstream is authoritative
+### Graphical identification
 
-- **CausalInference.jl** owns minimal backdoor listing and `dsep`; wrap, do not reimplement.
-- **Façades over CausalInference:** `d_separated` → `dsep`; backdoor adjustment → `find_*_backdoor_adjustment` ([van der Zander et al., 2019](https://arxiv.org/abs/1803.00116)); frontdoor adjustment → `find_frontdoor_adjustment` ([Wienöbst et al., 2024](https://arxiv.org/abs/2211.16468)); both via `gensearch`.
-- **Own** instruments, path enumeration, ancestral algorithms, SCM/CDM simulation, and temporal unrolling.
+- **Native identification** uses Graphs.jl for DAG traversal, mixed-graph separation by latent expansion, and adjustment search. CausalInference supplies independent reference results in a separate test environment. Discovery algorithms remain external.
+- CausalDynamics also owns instruments, path enumeration, ancestral algorithms, SCM/CDM simulation and temporal unrolling.
 
 ### Lean core, extensions for weight
 
 | Always loaded | Optional (weakdeps) |
 |---------------|---------------------|
-| `Graphs`, `CausalInference` | `DAGMakie`, `Associations`, `RxInfer`, `TMLE`, `DataFrames` |
+| `Graphs`, `PrecompileTools`, standard libraries | `DAGMakie`, `Associations`, `RxInfer`, `TMLE`, `DataFrames` |
 
 New integrations follow the same pattern: narrow API in `src/integration/`, implementation in `ext/`, tests in `test/test_integration.jl` or extension-specific tests.
 

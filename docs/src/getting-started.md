@@ -34,8 +34,7 @@ collected in [References](references.md).
 
 ## 1. Backdoor adjustment (good control)
 
-Implements Pearl’s backdoor criterion (Pearl, 2009) via CausalInference
-`gensearch` adjustment algorithms (van der Zander, Liśkiewicz & Textor, 2019,
+Implements Pearl’s backdoor criterion (Pearl, 2009) with a native search over parents and ancestral separators (van der Zander, Liśkiewicz & Textor, 2019,
 [arXiv:1803.00116](https://arxiv.org/abs/1803.00116)).
 
 **Graph.** Classic confounding: `Z → X → Y` and `Z → Y`.

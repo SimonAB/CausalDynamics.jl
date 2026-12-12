@@ -24,8 +24,7 @@ CausalDynamics provides causal graph operations and identification for structura
 and discrete-time dynamical models (CDMs). Identification and estimation names
 follow Pearl-style conventions (`d_separated`, `backdoor_adjustment_set`,
 `@scm`, `Do` / `intervene`, `DiscreteTimeCDM`, …), implementing Pearl (2009) and
-related graphical criteria. Backdoor / frontdoor listing delegates to
-CausalInference `gensearch` (van der Zander et al., 2019; Wienöbst et al., 2024).
+related graphical criteria. CausalDynamics searches for backdoor and frontdoor sets directly on Graphs.jl DAGs.
 Temporal identity may use the closed lexicon on [Terminology](terminology.md).
 See [Scope](scope.md) for what is in core versus deferred. DOIs:
 [References](references.md).
