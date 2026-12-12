@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Compare process, split and visit graphs for linear diffusions with `diffusion_graphs`.
+- Compute exact linear Gaussian transitions, including piecewise inputs, initial resets and constant path interventions, and compose successive windows.
+
 ## [0.9.0] - 2026-12-12
 
 ### Added

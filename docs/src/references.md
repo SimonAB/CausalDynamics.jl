@@ -104,3 +104,10 @@ Discovery outputs feed **sensitivity** comparisons in CausalTargeted
 
 For narrative treatment with Quarto `[@citekey]` citations into the shared bibliography, see
 the [CDCS Book](https://simonab.github.io/causal-dynamics-book/).
+
+## Continuous-time sampling and interventions
+
+- Yue, Z., Thunberg, J. & Gonçalves, J. (2016). [Inverse problems for matrix exponential in system identification: System aliasing](https://arxiv.org/abs/1605.06973). Key `yue2016aliasing`.
+- Boeken, P. & Mooij, J. M. (2026). [Causal graphs, Markov properties and do-calculus for stochastic differential equations](https://arxiv.org/abs/2607.12140v3). Key `boeken2026sde`.
+- Boeken, P. & Mooij, J. M. (2024). [Dynamic Structural Causal Models](https://arxiv.org/html/2406.01161v4). UAI Workshop on Causal Inference for Time Series Data, revised 2026. Key `boeken2024dscm`.
+- Van Loan, C. F. (1978). [Computing integrals involving the matrix exponential](https://doi.org/10.1109/TAC.1978.1101743). *IEEE Transactions on Automatic Control*, 23(3), 395–404. Key `vanloan1978integrals`.

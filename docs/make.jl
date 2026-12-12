@@ -27,6 +27,7 @@ makedocs(
             "Parasite load and survival" => "tutorial-adjustment.md",
             "Selective outcome observation" => "tutorial-selection.md",
             "Irregular follow-up" => "tutorial-transitions.md",
+            "Between visits" => "tutorial-diffusions.md",
         ],
         "Guides" => [
             "Adjustment for a total effect" => "adjustment.md",

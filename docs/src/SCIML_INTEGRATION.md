@@ -231,3 +231,39 @@ expect UDE training inside `CausalDynamics` core, and do not add
 - **0.3.x** — unified [`AbstractCausalIntervention`](@ref); SciML-native `DoPin` (`DiscreteCallback`); IEE → `TemporalDAGSpec`; `infer_ode_parents`; `forward_sensitivity_cdm`
 - **0.4.x** — representation bridge; Lux `MechanismLibrary` and additive generative counterfactuals on codes; Deep SCM stress notebooks
 - **0.5.x** — orthogonal temporal support semantics (`TemporalSupport`, `ReferentSpec`, `graph_kind`), RxInfer 6 compatibility, exact linear Gaussian and known-noise nonlinear state inference
+
+## Can the sampling schedule change which input we recommend?
+
+Run `julia --project=. examples/sde_aliasing.jl` from the package root.
+The example compares two linear diffusions with independent Brownian inputs
+of scale 0.2. Both decay at rate one. One also makes a full clockwise turn
+between successive observations. The unit-time transition matrix hides the
+rotation, an instance of [system aliasing](https://arxiv.org/abs/1605.06973).
+Isotropic noise also gives the same transition covariance. A paired observation
+halfway through the interval distinguishes the conditional means from any
+non-zero starting state.
+
+```@example aliasing
+using CausalDynamics
+include(joinpath(pkgdir(CausalDynamics), "examples", "sde_aliasing.jl"))
+for ω in (0.0, -2π)
+    model = sde_transition(ω, 1.0)
+    println("First-coordinate means under the two inputs: ", model.B[1, :])
+end
+```
+
+Starting at zero, add a unit input to either drift over the whole interval.
+The first coordinate has the same variance under both inputs, so the larger
+mean gives the larger probability of reaching 0.10 at time one. The preferred
+target changes from the first coordinate to the second. Each input acts
+throughout the turn, whereas the initial state experiences the entire turn.
+
+The matrix exponential gives an exact reference for checking a solver.
+Vary the integration step independently of the observation schedule and
+input window. Both coordinates remain stochastic under these inputs.
+For the distinct operation of prescribing a process path, see
+[Boeken & Mooij, §§2 and 7](https://arxiv.org/html/2607.12140v3).
+
+[Between visits](tutorial-diffusions.md) computes the transition and its
+innovation covariance for a general linear drift with additive Brownian noise.
+It also compares an initial reset, a constant prescribed path and a drift input.

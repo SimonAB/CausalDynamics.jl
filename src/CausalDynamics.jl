@@ -71,6 +71,7 @@ include("graphs/causal_graph.jl")  # CausalGraph with properties
 include("cdm/variable_semantics.jl")
 include("cdm/relational.jl")
 include("graphs/time_indexed.jl")  # unrolled lag DAGs for discrete-time ID
+include("graphs/diffusion.jl")
 
 # Identification algorithms
 include("identification/queries.jl")
@@ -121,6 +122,7 @@ include("integration/discovery.jl")
 include("integration/iee.jl")
 include("integration/ode_parents.jl")
 include("integration/sciml.jl")
+include("cdm/linear_sde.jl")
 include("cdm/mechanism.jl")
 include("interventions/contracts.jl")
 include("cdm/causal_abstraction.jl")
