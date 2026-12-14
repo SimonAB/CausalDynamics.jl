@@ -95,6 +95,56 @@ end
     @test_throws ArgumentError solve_dscm(marginalise(m,:M; obligations=[deny]))
 end
 
+@testset "Memory under a pulse" begin
+    input = PathMechanism(:A)
+    model = DynamicSCM([
+        input,
+        PathMechanism(:X; initial=0.5, parents=[:A, :X, :M],
+                      drift=(t, h, p) -> h(:A) - h(:X) + h(:M)),
+        PathMechanism(:M; initial=0.5, parents=[:X, :M],
+                      drift=(t, h, p) -> h(:X) - h(:M)),
+    ], (0, 2))
+    pulse = do_path(:A, (t, h, p) -> t < 1 ? 1.0 : 0.0;
+                    breakpoints=(1.0,), left=(t, h, p) -> t <= 1 ? 1.0 : 0.0)
+    memoryless = DynamicSCM([
+        input,
+        PathMechanism(:X; initial=0.5, parents=[:A], drift=(t, h, p) -> h(:A)),
+    ], (0, 2))
+    function substitute_memory(panels)
+        memory(t, h, p) = 0.5 * exp(-t) +
+            history_integral(h, (r, s) -> exp(s - t) * r(:X, s), 0, t; panels)
+        return marginalise(model, :M; solutions=(M=memory,))
+    end
+
+    # X + M integrates A, while X - M has drift A - 2(X - M).
+    reference(t) = 0.5 + min(t, 1) / 2 +
+        (-expm1(-2 * min(t, 1))) * exp(-2 * max(t - 1, 0)) / 4
+    times = 0:1/8:2
+    run(m, dt) = solve_dscm(m; dt, interventions=pulse, saveat=times)
+    path_error(s) = maximum(abs, s.saved[2, :] .- reference.(times))
+    full_coarse = run(model, 1/8)
+    full_fine = run(model, 1/64)
+    lazy = run(marginalise(model, :M), 1/64)
+    @test lazy.saved == full_fine.saved[1:2, :]
+    @test path_error(full_fine) < 0.003 < path_error(full_coarse)
+    @test path_value(full_fine, :A, 1; side=:left) == 1
+    @test path_value(full_fine, :A, 1) == 0
+
+    fine_quadrature = substitute_memory(128)
+    history_fine = run(fine_quadrature, 1/64)
+    @test path_error(history_fine) < 0.003 < path_error(run(fine_quadrature, 1/8))
+    @test path_error(history_fine) < 0.003 < path_error(run(substitute_memory(4), 1/64))
+
+    terminal_error(s) = abs(path_value(s, :X, 2) - reference(2))
+    @test terminal_error(full_fine) < 0.003
+    @test terminal_error(history_fine) < 0.003
+    for dt in (1/8, 1/64)
+        closure = run(memoryless, dt)
+        @test path_value(closure, :X, 2) == 1.5
+        @test terminal_error(closure) > 0.47
+    end
+end
+
 @testset "Model query, time alignment and replay" begin
     m = DynamicSCM([PathMechanism(:X;diffusion=(W=1.0,)),
                     PathMechanism(:Y;parents=[:X],drift=(t,h,p)->h(:X))], (0,2))

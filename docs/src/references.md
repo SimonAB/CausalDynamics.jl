@@ -21,6 +21,8 @@ Shared BibTeX keys also appear in the [CDCS book `references.bib`](https://githu
 
 ## Structural causality and identification
 
+- Rubenstein, P. K., Weichwald, S., Bongers, S., Mooij, J. M., Janzing, D., Grosse-Wentrup, M., & Schölkopf, B. (2017). [Causal Consistency of Structural Equation Models](https://arxiv.org/abs/1707.00819). UAI 2017, Definition 3. Key `rubenstein2017abstraction`.
+
 - Pearl, J. (1995). Causal diagrams for empirical research. *Biometrika*, *82*(4), 669–688. [doi:10.1093/biomet/82.4.669](https://doi.org/10.1093/biomet/82.4.669) — key `Pearl1995`
 
 - Pearl, J. (2009). *Causality: Models, Reasoning, and Inference* (2nd ed.). Cambridge University Press, Cambridge. — key `pearl2009causality`
