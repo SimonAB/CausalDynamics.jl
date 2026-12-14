@@ -202,21 +202,6 @@ using Test
         @test result_same === nothing
     end
     
-    @testset "Do-calculus placeholders (unexported)" begin
-        # Symbolic do-calculus stubs exist but are not part of the public API.
-        g = DiGraph(3)
-        add_edge!(g, 1, 2)
-        add_edge!(g, 2, 3)
-
-        @test isdefined(CausalDynamics, :is_identifiable)
-        @test isdefined(CausalDynamics, :identify_formula)
-        @test !(:is_identifiable in names(CausalDynamics))
-        @test !(:identify_formula in names(CausalDynamics))
-
-        @test_throws ErrorException CausalDynamics.is_identifiable(g, :query)
-        @test_throws ErrorException CausalDynamics.identify_formula(g, :query)
-    end
-
     @testset "Path mediators (issue #3)" begin
         # A → M1 → M2 → Y
         # A → M3 → Y

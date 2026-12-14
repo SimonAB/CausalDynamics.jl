@@ -28,6 +28,9 @@ makedocs(
             "Selective outcome observation" => "tutorial-selection.md",
             "Irregular follow-up" => "tutorial-transitions.md",
             "Between visits" => "tutorial-diffusions.md",
+            "Nonlinear dynamics" => "dscm-solver.md",
+            "Eliminating immune memory" => "path-transformations.md",
+            "Path-level causal reasoning" => "path-calculus.md",
         ],
         "Guides" => [
             "Adjustment for a total effect" => "adjustment.md",

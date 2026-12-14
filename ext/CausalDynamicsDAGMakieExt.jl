@@ -789,4 +789,8 @@ function DAGMakie.dagplot_time_indexed(
     )
 end
 
+if isdefined(CausalDynamics, :PathGraph) && isdefined(DAGMakie, :dagplot_path_graph)
+    DAGMakie.dagplot(pg::CausalDynamics.PathGraph; kwargs...) = DAGMakie.dagplot_path_graph(pg; kwargs...)
+end
+
 end # module

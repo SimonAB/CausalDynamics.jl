@@ -110,4 +110,6 @@ the [CDCS Book](https://simonab.github.io/causal-dynamics-book/).
 - Yue, Z., Thunberg, J. & Gonçalves, J. (2016). [Inverse problems for matrix exponential in system identification: System aliasing](https://arxiv.org/abs/1605.06973). Key `yue2016aliasing`.
 - Boeken, P. & Mooij, J. M. (2026). [Causal graphs, Markov properties and do-calculus for stochastic differential equations](https://arxiv.org/abs/2607.12140v3). Key `boeken2026sde`.
 - Boeken, P. & Mooij, J. M. (2024). [Dynamic Structural Causal Models](https://arxiv.org/html/2406.01161v4). UAI Workshop on Causal Inference for Time Series Data, revised 2026. Key `boeken2024dscm`.
+- Forré, P. & Mooij, J. M. (2020). [Causal calculus in the presence of cycles, latent confounders and selection bias](https://proceedings.mlr.press/v115/forre20a.html). *Proceedings of Machine Learning Research*, 115, 71–80. Key `forre2020calculus`.
+- Mooij, J. M. & Claassen, T. (2020). [Constraint-based causal discovery using partial ancestral graphs in the presence of cycles](https://arxiv.org/abs/2005.00610). Key `mooij2020cycles` for acyclification (Definition 3) used by `acyclify`.
 - Van Loan, C. F. (1978). [Computing integrals involving the matrix exponential](https://doi.org/10.1109/TAC.1978.1101743). *IEEE Transactions on Automatic Control*, 23(3), 395–404. Key `vanloan1978integrals`.

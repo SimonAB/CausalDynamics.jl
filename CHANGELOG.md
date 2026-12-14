@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-14
+
+### Added
+
+- Experimental nonlinear path mechanisms, history and jump simulation, common-input replay and optional SciML problems.
+- Path marginalisation, interval and sampled views, direct σ-separation and independent acyclification.
+- Conditional path-level rule checks, bounded formula search and independent replay with explicit assumptions.
+
 ## [0.9.1] - 2026-12-12
 
 ### Added

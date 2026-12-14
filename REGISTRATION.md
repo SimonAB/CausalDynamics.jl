@@ -1,5 +1,8 @@
 ## Registration status
 
+Version **0.10.0** is prepared for General registration. See the
+[release notes](CHANGELOG.md) for the changes and supported versions.
+
 Version **0.9.1** is prepared on `main` for General registration. It adds
 `diffusion_graphs` and exact linear Gaussian SDE transitions (piecewise inputs,
 initial resets, constant path interventions, and successive windows).
