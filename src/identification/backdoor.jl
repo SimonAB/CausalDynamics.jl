@@ -1,7 +1,11 @@
 """
     backdoor_adjustment_set(g, X, Y)
 
-Find a valid backdoor adjustment set for estimating the causal effect of `X` on `Y`.
+Find a valid backdoor adjustment set for estimating the causal effect of `X` on `Y`
+under Pearl's backdoor criterion
+([Pearl 1995](https://doi.org/10.1093/biomet/82.4.669);
+search framework of
+[van der Zander, Liśkiewicz & Textor 2019](https://doi.org/10.1016/j.artint.2018.12.006)).
 
 Start with the parents of X and discard redundant vertices in the backdoor
 graph. Returns an inclusion-minimal set or `nothing` if none exists.

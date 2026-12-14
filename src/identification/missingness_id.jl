@@ -74,7 +74,15 @@ end
 """
     certify_missingness(spec::MissingnessSpec; graph=nothing, node_names=nothing, treatment=nothing, outcome=nothing) -> MissingnessCertificate
 
-Map a [`MissingnessSpec`](@ref) to an identification certificate:
+Map a [`MissingnessSpec`](@ref) to an identification certificate under Rubin's
+MCAR/MAR/MNAR taxonomy ([Rubin 1976](https://doi.org/10.1093/biomet/63.3.581);
+[Little & Rubin](https://doi.org/10.1002/9781119013563)). When a graph is
+supplied under MAR, selection recoverability is checked using the graphical
+criterion of [Bareinboim, Tian & Pearl (2014)](https://ojs.aaai.org/index.php/AAAI/article/view/9074)
+via [`certify_selection`](@ref).
+
+The certificate records the stated regime; it does not test the missingness
+assumption against observed data.
 
 - `:mcar` — identified with empty `mar_set`
 - `:mar` — identified iff `conditioning_set` is nonempty; when `graph`, `treatment`,

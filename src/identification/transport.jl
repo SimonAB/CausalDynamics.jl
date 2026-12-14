@@ -1,4 +1,10 @@
-"""Transport / domain-shift identification (see [`TransportQuery`](@ref))."""
+"""Transport / domain-shift identification (see [`TransportQuery`](@ref)).
+
+Follows the selection-diagram / transportability programme of
+[Bareinboim & Pearl (2016)](https://doi.org/10.1073/pnas.1510507113).
+This entry point implements a backdoor-plus-domain adjustment heuristic, not the
+full transport formula search.
+"""
 
 """
     identify(g, query::TransportQuery; node_names=nothing) -> IdentificationResult

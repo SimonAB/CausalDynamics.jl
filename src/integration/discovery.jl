@@ -235,7 +235,9 @@ end
 """
     infer_pc_digraph(data; kwargs...) -> SimpleDiGraph
 
-Run PC via Associations.jl. Requires `using Associations`.
+Run the PC algorithm
+([Spirtes, Glymour & Scheines](https://mitpress.mit.edu/9780262194402/causation-prediction-and-search/);
+via Associations.jl). Requires `using Associations`.
 """
 function infer_pc_digraph(args...; kwargs...)
     ext = _require_associations!(:infer_pc_digraph)
@@ -245,7 +247,9 @@ end
 """
     infer_pc_graph(data, names; kwargs...) -> CausalGraph
 
-PC discovery with node names attached. Requires `using Associations`.
+PC discovery with node names attached
+([Spirtes, Glymour & Scheines](https://mitpress.mit.edu/9780262194402/causation-prediction-and-search/);
+via Associations.jl). Requires `using Associations`.
 """
 function infer_pc_graph(args...; kwargs...)
     ext = _require_associations!(:infer_pc_graph)
@@ -255,7 +259,7 @@ end
 """
     infer_oce_parents(ts; kwargs...) -> Vector
 
-OCE parent selection. Requires `using Associations`.
+OCE parent selection (via Associations.jl). Requires `using Associations`.
 """
 function infer_oce_parents(args...; kwargs...)
     ext = _require_associations!(:infer_oce_parents)

@@ -192,9 +192,14 @@ _default_horizon(q) = max(q.t_treat, q.t_outcome)
     temporal_backdoor_adjustment_nodes(spec::TemporalDAGSpec, query::TemporalEffectQuery; horizon=max(query.t_treat, query.t_outcome))
 
 Find an inclusion-minimal adjustment set in the causal projection for the
-complete window `0:horizon`. Returns variable/time pairs, using `nothing`
-for the time of a reused node, or `nothing` for no solution. Only the
-ancestral graph of the two endpoints is constructed. No certificate is hashed.
+complete window `0:horizon`, applying Pearl's backdoor criterion on the
+time-unrolled DAG for a longitudinal causal query
+([Pearl 1995](https://doi.org/10.1093/biomet/82.4.669);
+[Robins 1986](https://doi.org/10.1016/0270-0255(86)90088-6);
+[Hernán & Robins](https://www.hsph.harvard.edu/miguel-hernan/causal-inference-book/)).
+Returns variable/time pairs, using `nothing` for the time of a reused node, or
+`nothing` for no solution. Only the ancestral graph of the two endpoints is
+constructed. No certificate is hashed.
 """
 function temporal_backdoor_adjustment_nodes(spec::TemporalDAGSpec, query::TemporalEffectQuery;
         horizon::Integer = _default_horizon(query))

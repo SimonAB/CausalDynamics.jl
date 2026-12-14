@@ -19,8 +19,10 @@ end
 Return `true` when `M` is a valid frontdoor adjustment set for the effect of `X` on
 `Y`.
 
-Test the three frontdoor conditions jointly. See [Wienöbst et al.
-(2024)](https://arxiv.org/abs/2211.16468) for linear-time alternatives.
+Test Pearl's three frontdoor conditions jointly
+([Pearl 1995](https://doi.org/10.1093/biomet/82.4.669)). See
+[Wienöbst et al. (2024)](https://doi.org/10.1609/aaai.v38i18.30043) for linear-time
+alternatives to this iterative characterisation.
 """
 function frontdoor_adjustment_set(g::AbstractGraph, X::Int, Y::Int, M)
     validate_causal_graph(g)

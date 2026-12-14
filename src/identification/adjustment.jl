@@ -21,7 +21,8 @@ end
 """
     is_valid_adjustment_set(g, X, Y, Z)
 
-Check if `Z` is a valid backdoor adjustment set under Pearl’s criterion.
+Check if `Z` is a valid backdoor adjustment set under Pearl's criterion
+([Pearl 1995](https://doi.org/10.1093/biomet/82.4.669)).
 """
 function is_valid_adjustment_set(g::AbstractGraph, X::Int, Y::Int, Z::Set)
     check_node_indices!(g, X, Y)
