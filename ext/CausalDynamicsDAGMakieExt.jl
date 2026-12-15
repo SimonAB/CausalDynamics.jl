@@ -19,10 +19,19 @@ using CausalDynamics: CausalDynamics,
     CausalQuery,
     TotalEffectQuery,
     MediationQuery,
+    TemporalEffectQuery,
+    InterventionalPolicyQuery,
+    TransportQuery,
+    FrontdoorQuery,
+    InstrumentalVariableQuery,
+    ProximalQuery,
+    find_instruments,
     SelectionSpec,
     MissingnessSpec,
     TemporalUnrolling,
     temporal_node_label,
+    HierarchicalUnrolling,
+    hierarchical_node_names,
     PointwiseSupport,
     PointSupport,
     IntervalSupport,
@@ -162,19 +171,81 @@ function plot_backdoor_paths(g::AbstractGraph, X::Int, Y::Int;
     return fig
 end
 
+const _ID_COLOR_TREATMENT = "#2b6cb0"
+const _ID_COLOR_OUTCOME = "#c53030"
+const _ID_COLOR_ADJUSTMENT = "#2f855a"
+const _ID_COLOR_MEDIATOR = "#d69e2e"
+const _ID_COLOR_MOC = "#805ad5"
+const _ID_COLOR_AUX_ORANGE = "#dd6b20"
+const _ID_COLOR_AUX_TEAL = "#319795"
+const _ID_COLOR_NEUTRAL = "#cbd5e0"
+
+function _id_resolve_node(node, sym_to_idx::Dict{Symbol, Int}, n_vertices::Int)
+    if node isa Integer
+        idx = Int(node)
+        return (1 <= idx <= n_vertices) ? idx : nothing
+    elseif node isa Symbol
+        return get(sym_to_idx, node, nothing)
+    elseif node isa AbstractString
+        return get(sym_to_idx, Symbol(node), nothing)
+    end
+    return nothing
+end
+
+function _id_resolve_nodes(nodes, sym_to_idx::Dict{Symbol, Int}, n_vertices::Int)
+    nodes === nothing && return Int[]
+    out = Int[]
+    if nodes isa Union{AbstractVector, AbstractSet, Tuple}
+        for item in nodes
+            idx = _id_resolve_node(item, sym_to_idx, n_vertices)
+            idx === nothing || push!(out, idx)
+        end
+    else
+        idx = _id_resolve_node(nodes, sym_to_idx, n_vertices)
+        idx === nothing || push!(out, idx)
+    end
+    return out
+end
+
+function _id_resolve_temporal_node(
+    var,
+    t::Union{Nothing, Int},
+    sym_to_idx::Dict{Symbol, Int},
+    n_vertices::Int,
+)
+    var isa Integer && return _id_resolve_node(var, sym_to_idx, n_vertices)
+    sym = var isa Symbol ? var : Symbol(var)
+    t === nothing && return get(sym_to_idx, sym, nothing)
+    for cand in (
+        Symbol(sym, "[", t, "]"),
+        Symbol(sym, "_t", t),
+        Symbol(sym, "_", t),
+        sym,
+    )
+        haskey(sym_to_idx, cand) && return sym_to_idx[cand]
+    end
+    return nothing
+end
+
 """
     plot_identification_result(g, result; node_names=nothing, kwargs...) -> Figure
 
-Highlight treatment, outcome, adjustment, and mediators from an `IdentificationResult`.
+Highlight treatment, outcome, adjustment set, mediators, intermediate confounders
+(`moc`), instruments, negative-control proxies (`nce` / `nco`), latent confounders,
+and domain/selection nodes with distinct role-coded colours from an
+[`IdentificationResult`](@ref).
 """
-function plot_identification_result(g::AbstractGraph, result::IdentificationResult;
-    node_names::Union{Nothing, Dict{Int, Symbol}} = nothing,
-    kwargs...
+function plot_identification_result(
+    g::AbstractGraph,
+    result::IdentificationResult;
+    node_names::Union{Nothing, AbstractDict{Int, Symbol}} = nothing,
+    kwargs...,
 )
+    n_vertices = nv(g)
     labels = if node_names === nothing
-        [string(i) for i in 1:nv(g)]
+        [string(i) for i in 1:n_vertices]
     else
-        [string(get(node_names, i, i)) for i in 1:nv(g)]
+        [string(get(node_names, i, i)) for i in 1:n_vertices]
     end
 
     sym_to_idx = Dict{Symbol, Int}()
@@ -185,47 +256,176 @@ function plot_identification_result(g::AbstractGraph, result::IdentificationResu
     end
 
     query = result.query
-    treat_idx = outcome_idx = Int[]
-    if query isa TotalEffectQuery
-        if query.treatment isa Int
-            treat_idx = [query.treatment]
-        elseif haskey(sym_to_idx, query.treatment)
-            treat_idx = [sym_to_idx[query.treatment]]
-        end
-        if query.outcome isa Int
-            outcome_idx = [query.outcome]
-        elseif haskey(sym_to_idx, query.outcome)
-            outcome_idx = [sym_to_idx[query.outcome]]
-        end
+    treat_idx = Int[]
+    outcome_idx = Int[]
+    adj_idx = _id_resolve_nodes(result.adjustment, sym_to_idx, n_vertices)
+    med_idx = _id_resolve_nodes(result.mediators, sym_to_idx, n_vertices)
+    moc_idx = _id_resolve_nodes(result.moc, sym_to_idx, n_vertices)
+    inst_idx = Int[]
+    nce_idx = Int[]
+    nco_idx = Int[]
+    latent_idx = Int[]
+    domain_idx = Int[]
+
+    if query isa TotalEffectQuery || query isa InterventionalPolicyQuery
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
     elseif query isa MediationQuery
-        if query.treatment isa Symbol && haskey(sym_to_idx, query.treatment)
-            treat_idx = [sym_to_idx[query.treatment]]
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
+        if isempty(med_idx)
+            med_idx = _id_resolve_nodes(query.mediators, sym_to_idx, n_vertices)
         end
-        if query.outcome isa Symbol && haskey(sym_to_idx, query.outcome)
-            outcome_idx = [sym_to_idx[query.outcome]]
+        if isempty(moc_idx)
+            moc_idx = _id_resolve_nodes(query.moc, sym_to_idx, n_vertices)
+        end
+    elseif query isa TemporalEffectQuery
+        ti = _id_resolve_temporal_node(query.treatment, query.t_treat, sym_to_idx, n_vertices)
+        yi = _id_resolve_temporal_node(query.outcome, query.t_outcome, sym_to_idx, n_vertices)
+        ti === nothing || push!(treat_idx, ti)
+        yi === nothing || push!(outcome_idx, yi)
+        if !isempty(result.temporal_nodes)
+            temp_adj = Int[]
+            for (var, t) in result.temporal_nodes
+                idx = _id_resolve_temporal_node(var, t, sym_to_idx, n_vertices)
+                idx === nothing || push!(temp_adj, idx)
+            end
+            if !isempty(temp_adj)
+                adj_idx = unique!(temp_adj)
+            end
+        end
+    elseif query isa TransportQuery
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
+        domain_idx = _id_resolve_nodes(query.domain, sym_to_idx, n_vertices)
+    elseif query isa FrontdoorQuery
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
+        if isempty(med_idx) && query.mediators !== nothing
+            med_idx = _id_resolve_nodes(query.mediators, sym_to_idx, n_vertices)
+        end
+    elseif query isa InstrumentalVariableQuery
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
+        if isempty(adj_idx) && query.conditioning !== nothing
+            adj_idx = _id_resolve_nodes(query.conditioning, sym_to_idx, n_vertices)
+        end
+        if query.instrument !== nothing
+            inst_idx = _id_resolve_nodes(query.instrument, sym_to_idx, n_vertices)
+        elseif result.identifiable && length(treat_idx) == 1 && length(outcome_idx) == 1
+            inst_idx = find_instruments(
+                g,
+                treat_idx[1],
+                outcome_idx[1];
+                conditioning = Set(adj_idx),
+            )
+        end
+    elseif query isa ProximalQuery
+        treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
+        outcome_idx = _id_resolve_nodes(query.outcome, sym_to_idx, n_vertices)
+        nce_idx = _id_resolve_nodes(query.nce, sym_to_idx, n_vertices)
+        nco_idx = _id_resolve_nodes(query.nco, sym_to_idx, n_vertices)
+        latent_idx = _id_resolve_nodes(query.latent, sym_to_idx, n_vertices)
+        if isempty(adj_idx) && !isempty(query.covariates)
+            adj_idx = _id_resolve_nodes(query.covariates, sym_to_idx, n_vertices)
         end
     end
 
-    adj_idx = Int[]
-    for a in result.adjustment
-        if a isa Int
-            push!(adj_idx, a)
-        elseif a isa Symbol && haskey(sym_to_idx, a)
-            push!(adj_idx, sym_to_idx[a])
+    node_colors = fill(_ID_COLOR_NEUTRAL, n_vertices)
+    for i in adj_idx
+        node_colors[i] = _ID_COLOR_ADJUSTMENT
+    end
+    for i in latent_idx
+        node_colors[i] = _ID_COLOR_MOC
+    end
+    for i in moc_idx
+        node_colors[i] = _ID_COLOR_MOC
+    end
+    for i in med_idx
+        node_colors[i] = _ID_COLOR_MEDIATOR
+    end
+    for i in domain_idx
+        node_colors[i] = _ID_COLOR_AUX_TEAL
+    end
+    for i in nco_idx
+        node_colors[i] = _ID_COLOR_AUX_TEAL
+    end
+    for i in nce_idx
+        node_colors[i] = _ID_COLOR_AUX_ORANGE
+    end
+    for i in inst_idx
+        node_colors[i] = _ID_COLOR_AUX_ORANGE
+    end
+    for i in outcome_idx
+        node_colors[i] = _ID_COLOR_OUTCOME
+    end
+    for i in treat_idx
+        node_colors[i] = _ID_COLOR_TREATMENT
+    end
+
+    plot_kwargs = Dict{Symbol, Any}(kwargs)
+    if !haskey(plot_kwargs, :labels) && !haskey(plot_kwargs, :nlabels)
+        plot_kwargs[:nlabels] = labels
+    end
+    if !haskey(plot_kwargs, :node_color)
+        plot_kwargs[:node_color] = node_colors
+    end
+    if !haskey(plot_kwargs, :title)
+        plot_kwargs[:title] = "ID: $(result.strategy), identifiable=$(result.identifiable)"
+    end
+    if !haskey(plot_kwargs, :color_by)
+        plot_kwargs[:color_by] = false
+    end
+
+    fig, _ax, _p = dagplot(g; plot_kwargs...)
+    return fig
+end
+
+"""
+    DAGMakie.dagplot_hierarchical(unrolling::HierarchicalUnrolling; by=:unit, kwargs...)
+
+Plot a [`HierarchicalUnrolling`](@ref) with unit (or cluster) plates and shared
+cluster nodes above the plates.
+"""
+function DAGMakie.dagplot_hierarchical(
+    unrolling::HierarchicalUnrolling;
+    by::Symbol = :unit,
+    labels = nothing,
+    group_labels = nothing,
+    kwargs...,
+)
+    by in (:unit, :cluster) || throw(ArgumentError("by must be :unit or :cluster; got :$by"))
+    groups = Union{Nothing, Int}[]
+    sizehint!(groups, length(unrolling.index_node))
+    for key in unrolling.index_node
+        if key[1] === :cluster
+            push!(groups, by === :cluster ? key[2] : nothing)
+        elseif key[1] === :unit
+            push!(groups, by === :unit ? key[2] : unrolling.cluster_of_unit[key[2]])
+        else
+            push!(groups, nothing)
         end
     end
-
-    med_idx = Int[]
-    for m in result.mediators
-        m isa Symbol && haskey(sym_to_idx, m) && push!(med_idx, sym_to_idx[m])
+    resolved_labels = if labels === nothing
+        names = hierarchical_node_names(unrolling)
+        [string(names[i]) for i in 1:nv(unrolling.graph)]
+    else
+        labels
     end
-
-    highlight_nodes = unique(vcat(treat_idx, outcome_idx, adj_idx, med_idx))
-    title = "ID: $(result.strategy), identifiable=$(result.identifiable)"
-    return plot_causal_graph(g;
-        node_labels = labels,
-        highlight_nodes = Set(highlight_nodes),
-        title = title,
+    resolved_group_labels = if group_labels === nothing
+        if by === :unit
+            Dict(i => "Unit $i (c$(unrolling.cluster_of_unit[i]))" for i in 1:unrolling.n_units)
+        else
+            Dict(j => "Cluster $j" for j in 1:unrolling.n_clusters)
+        end
+    else
+        group_labels
+    end
+    return DAGMakie.dagplot_hierarchical(
+        unrolling.graph,
+        groups;
+        labels = resolved_labels,
+        group_labels = resolved_group_labels,
         kwargs...,
     )
 end
