@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-15
+
+### Changed
+
+- Widen `[weakdeps]` compat bounds for `SciMLBase` (`"2.155, 3"`) and `JumpProcesses` (`"9.29, 10"`).
+- Add primary scholarly citations to identification and discovery docstrings.
+
 ## [0.10.0] - 2026-12-14
 
 ### Added
