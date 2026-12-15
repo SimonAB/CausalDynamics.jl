@@ -114,6 +114,9 @@ include("cdm/transition_panel.jl")
 include("cdm/hierarchy.jl")
 include("cdm/missingness.jl")
 include("cdm/observation.jl")
+include("cdm/abduction.jl")
+include("cdm/nonlinear_ukf.jl")
+include("cdm/identifiability.jl")
 include("cdm/representation.jl")
 
 # Utilities
