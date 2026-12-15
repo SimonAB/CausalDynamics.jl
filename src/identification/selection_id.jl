@@ -74,6 +74,16 @@ function _mutilate_incoming(g::AbstractGraph, target::Int)
     return mg
 end
 
+function _mutilate_outgoing(g::AbstractGraph, source::Int)
+    mg = Graphs.DiGraph(Graphs.nv(g))
+    for e in Graphs.edges(g)
+        src = Graphs.src(e)
+        src == source && continue
+        Graphs.add_edge!(mg, src, Graphs.dst(e))
+    end
+    return mg
+end
+
 _resolve_selection_names(graph::AbstractGraph, node_names) =
     _resolve_node_names(graph, node_names)
 
@@ -290,27 +300,6 @@ function _is_valid_selection_and_backdoor(
     return d_separated(mutilated, Y_idx, Set(S_check), cond)
 end
 
-function _search_combinations(
-    pool::Vector{Int},
-    k::Int,
-    start::Int,
-    buf::Vector{Int},
-    predicate::F,
-) where {F}
-    if length(buf) == k
-        return predicate(buf) ? copy(buf) : nothing
-    end
-    remaining_needed = k - length(buf)
-    limit = length(pool) - remaining_needed + 1
-    for i in start:limit
-        push!(buf, pool[i])
-        hit = _search_combinations(pool, k, i + 1, buf, predicate)
-        hit !== nothing && return hit
-        pop!(buf)
-    end
-    return nothing
-end
-
 function _greedy_prune_valid(vec::Vector{Int}, predicate::F) where {F}
     cur = copy(vec)
     i = 1
@@ -326,12 +315,190 @@ function _greedy_prune_valid(vec::Vector{Int}, predicate::F) where {F}
 end
 
 """
+    _ancestral_closure(g, seeds) -> Set{Int}
+
+Return the union of `seeds` and all ancestors of `seeds` in directed graph `g`.
+"""
+function _ancestral_closure(g::AbstractGraph, seeds)
+    seed_set = Set{Int}(seeds)
+    return union(seed_set, get_ancestors(g, seed_set))
+end
+
+"""
+    _moral_graph(g, active_nodes) -> Vector{Set{Int}}
+
+Construct the undirected moralised subgraph of `g` restricted to `active_nodes`
+by adding undirected edges for directed arcs and marrying co-parents of each child.
+"""
+function _moral_graph(g::AbstractGraph, active_nodes::Set{Int})
+    n = Graphs.nv(g)
+    adj = [Set{Int}() for _ in 1:n]
+    for v in active_nodes
+        ps = Int[p for p in Graphs.inneighbors(g, v) if p in active_nodes]
+        for p in ps
+            push!(adj[p], v)
+            push!(adj[v], p)
+        end
+        np = length(ps)
+        for i in 1:(np - 1)
+            pi = ps[i]
+            for j in (i + 1):np
+                pj = ps[j]
+                push!(adj[pi], pj)
+                push!(adj[pj], pi)
+            end
+        end
+    end
+    return adj
+end
+
+"""
+    _moral_separated(adj, sources, targets, sep) -> Bool
+
+Test in ``O(|V| + |E|)`` whether `sep` separates `sources` from `targets` in
+the undirected moral graph `adj`.
+"""
+function _moral_separated(
+    adj::Vector{Set{Int}},
+    sources,
+    targets,
+    sep::AbstractSet{Int},
+)
+    target_set = Set{Int}(targets)
+    visited = falses(length(adj))
+    queue = Int[]
+    for s in sources
+        s in sep && continue
+        s in target_set && return false
+        if !visited[s]
+            visited[s] = true
+            push!(queue, s)
+        end
+    end
+    head = 1
+    while head <= length(queue)
+        u = queue[head]
+        head += 1
+        for w in adj[u]
+            (w in sep || visited[w]) && continue
+            w in target_set && return false
+            visited[w] = true
+            push!(queue, w)
+        end
+    end
+    return true
+end
+
+"""
+    _find_minimal_moral_separator(g, sources, targets, allowed, required=Set{Int}()) -> Union{Nothing, Vector{Int}}
+
+Polynomial-time constructive separator search on the ancestral moral graph of
+`sources ∪ targets ∪ required` in `g`, following van der Zander, Liśkiewicz &
+Textor (2019, DOI `10.1016/j.artint.2018.12.006`). Tests whether `allowed ∪ required`
+separates `sources` and `targets` in the moralised ancestral graph and greedily
+prunes redundant vertices from `allowed` in ``O(|I|(|V| + |E|))``.
+"""
+function _find_minimal_moral_separator(
+    g::AbstractGraph,
+    sources,
+    targets,
+    allowed::Vector{Int},
+    required::AbstractSet{Int} = Set{Int}(),
+)
+    seeds = union(Set{Int}(sources), Set{Int}(targets), required)
+    anc = _ancestral_closure(g, seeds)
+    moral = _moral_graph(g, anc)
+    cand = Int[v for v in allowed if v in anc && !(v in required)]
+    sep = union(Set{Int}(cand), required)
+    _moral_separated(moral, sources, targets, sep) || return nothing
+
+    for v in cand
+        delete!(sep, v)
+        if !_moral_separated(moral, sources, targets, sep)
+            push!(sep, v)
+        end
+    end
+    return Int[v for v in cand if v in sep]
+end
+
+"""
+    _find_selection_adjustment_indices(graph, A_idx, Y_idx, S_idx, candidates) -> Union{Nothing, Vector{Int}}
+
+Find an inclusion-minimal subset of `candidates` satisfying both backdoor
+adjustment for `(A_idx, Y_idx)` in `graph` and selection recoverability
+``Y \\perp\\!\\!\\!\\perp S \\mid (A, Z)`` in ``G_{\\overline{A}}`` using
+polynomial-time ancestral moral-graph separation.
+"""
+function _find_selection_adjustment_indices(
+    graph::AbstractGraph,
+    A_idx::Int,
+    Y_idx::Int,
+    S_idx::AbstractVector{Int},
+    candidates::Vector{Int},
+)
+    A_idx == Y_idx && return nothing
+    Y_idx in S_idx && return nothing
+
+    mg = _mutilate_incoming(graph, A_idx)
+    S_check = Int[s for s in S_idx if s != A_idx]
+    pred = z -> _is_valid_selection_and_backdoor(graph, mg, A_idx, Y_idx, S_check, z)
+
+    pred(Int[]) && return Int[]
+
+    g_bd = _mutilate_outgoing(graph, A_idx)
+    z_bd = _find_minimal_moral_separator(g_bd, [A_idx], [Y_idx], candidates, Set{Int}())
+    z_bd === nothing && return nothing
+    if isempty(S_check)
+        pred(z_bd) && return sort!(z_bd)
+        return nothing
+    end
+
+    z_sel = _find_minimal_moral_separator(mg, [Y_idx], S_check, candidates, Set([A_idx]))
+    z_sel === nothing && return nothing
+
+    z_union = sort!(unique(vcat(z_bd, z_sel)))
+    if pred(z_union)
+        return sort!(_greedy_prune_valid(z_union, pred))
+    end
+
+    # If independent separators open a collider in the dual graph, enforce each as required R
+    z_bd_given_sel = _find_minimal_moral_separator(
+        g_bd, [A_idx], [Y_idx], candidates, Set{Int}(z_sel),
+    )
+    if z_bd_given_sel !== nothing
+        trial = sort!(unique(vcat(z_sel, z_bd_given_sel)))
+        pred(trial) && return sort!(_greedy_prune_valid(trial, pred))
+    end
+
+    z_sel_given_bd = _find_minimal_moral_separator(
+        mg, [Y_idx], S_check, candidates, union(Set([A_idx]), Set{Int}(z_bd)),
+    )
+    if z_sel_given_bd !== nothing
+        trial = sort!(unique(vcat(z_bd, z_sel_given_bd)))
+        pred(trial) && return sort!(_greedy_prune_valid(trial, pred))
+    end
+
+    anc_all = union(
+        _ancestral_closure(g_bd, [A_idx, Y_idx]),
+        _ancestral_closure(mg, vcat([A_idx, Y_idx], S_check)),
+    )
+    rel_all = Int[v for v in candidates if v in anc_all]
+    if !isempty(rel_all) && pred(rel_all)
+        return sort!(_greedy_prune_valid(rel_all, pred))
+    end
+
+    return nothing
+end
+
+"""
     find_selection_adjustment(graph, node_names, treatment, outcome, selection_nodes; forbidden=Symbol[]) -> Union{Nothing, Vector{Symbol}}
 
 Search for a valid non-descendant covariate set ``Z`` (disjoint from `forbidden`
 and unobserved/unnamed nodes) that satisfies both the backdoor criterion for
 `(treatment, outcome)` in `graph` and selection recoverability
-``Y \\perp\\!\\!\\!\\perp S \\mid (A, Z)`` in ``G_{\\overline{A}}``.
+``Y \\perp\\!\\!\\!\\perp S \\mid (A, Z)`` in ``G_{\\overline{A}}``, using
+polynomial-time ancestral moral-graph separator search (van der Zander,
+Liśkiewicz & Textor 2019).
 
 Returns a `Vector{Symbol}` (possibly empty when no covariates are needed) or
 `nothing` if no valid adjustment set exists.
@@ -373,57 +540,9 @@ function find_selection_adjustment(
            !(v in desc_A)
     ]
 
-    mg = _mutilate_incoming(graph, A_idx)
-    S_check = Int[s for s in S_idx if s != A_idx]
-    pred = z -> _is_valid_selection_and_backdoor(graph, mg, A_idx, Y_idx, S_check, z)
-
-    if pred(Int[])
-        return Symbol[]
-    end
-
-    anc = get_ancestors(graph, vcat([A_idx, Y_idx], S_idx))
-    rel = Int[v for v in candidates if v in anc]
-
-    if length(rel) <= 14
-        buf = Int[]
-        for k in 1:length(rel)
-            hit = _search_combinations(rel, k, 1, buf, pred)
-            if hit !== nothing
-                return Symbol[names[v] for v in sort!(hit)]
-            end
-        end
-        return nothing
-    end
-
-    # Larger graphs: check small subsets first, then backdoor / Markov-parent heuristics
-    buf = Int[]
-    for k in 1:min(3, length(rel))
-        hit = _search_combinations(rel, k, 1, buf, pred)
-        if hit !== nothing
-            return Symbol[names[v] for v in sort!(hit)]
-        end
-    end
-
-    cand_set = Set{Int}(candidates)
-    bd = backdoor_adjustment_set(graph, A_idx, Y_idx)
-    bd_obs = bd !== nothing && all(v -> v in cand_set, bd) ? sort!(collect(bd)) : Int[]
-    pa_S = sort!(collect(intersect(get_parents(graph, S_set), Set(rel))))
-    pa_Y = sort!(collect(intersect(get_parents(graph, Y_idx), Set(rel))))
-
-    for trial in (
-        bd_obs,
-        unique(vcat(bd_obs, pa_S)),
-        unique(vcat(bd_obs, pa_Y)),
-        unique(vcat(bd_obs, pa_S, pa_Y)),
-        rel,
-    )
-        if !isempty(trial) && pred(trial)
-            pruned = _greedy_prune_valid(trial, pred)
-            return Symbol[names[v] for v in sort!(pruned)]
-        end
-    end
-
-    return nothing
+    found = _find_selection_adjustment_indices(graph, A_idx, Y_idx, S_idx, candidates)
+    found === nothing && return nothing
+    return Symbol[names[v] for v in found]
 end
 
 find_selection_adjustment(
