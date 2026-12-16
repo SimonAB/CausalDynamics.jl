@@ -136,6 +136,10 @@ jobs:
               Pkg.develop(PackageSpec(url="https://github.com/SimonAB/DAGMakie.jl.git"))
             end
             Pkg.test("CausalDynamics"; coverage=(ENV["CI_COVERAGE"] == "true"))
+            # Pkg.test uses its own project. Exercise the optional renderer
+            # explicitly in the environment where we installed DAGMakie.
+            Pkg.add(["CairoMakie", "Graphs", "Test"])
+            include("test/test_plot_identification.jl")
           '
       - if: matrix.coverage
         uses: julia-actions/julia-processcoverage@v1

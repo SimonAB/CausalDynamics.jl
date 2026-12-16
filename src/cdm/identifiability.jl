@@ -10,6 +10,8 @@ function _whiten_jacobian(J::Matrix{Float64}, Σ_obs, n_obs::Int)
         d_vec = Float64.(Σ_obs)
         all(x -> isfinite(x) && x > 0, d_vec) || throw(ArgumentError("diagonal Σ_obs entries must be finite and strictly positive"))
         return J ./ sqrt.(d_vec)
+    elseif Σ_obs isa Diagonal{<:Real}
+        return _whiten_jacobian(J, diag(Σ_obs), n_obs)
     elseif Σ_obs isa AbstractMatrix{<:Real}
         size(Σ_obs) == (n_obs, n_obs) || throw(DimensionMismatch("matrix Σ_obs must be $n_obs × $n_obs, got $(size(Σ_obs))"))
         Σ_mat = Matrix{Float64}(Σ_obs)
@@ -36,7 +38,7 @@ Computes the central finite-difference sensitivity Jacobian
 ``J = \\partial \\mu(\\theta) / \\partial \\theta``, forms the whitened
 sensitivity ``J_w = \\Sigma_{\\text{obs}}^{-1/2} J`` and FIM
 ``I(\\theta_0) = J^{\\top} \\Sigma_{\\text{obs}}^{-1} J``, and diagnoses
-sloppy or unidentifiable parameter combinations from the spectral decomposition
+weak local parameter directions from the spectral decomposition
 of ``I(\\theta_0)``.
 
 # Arguments
@@ -65,10 +67,16 @@ A `NamedTuple` with fields:
   pseudoinverse, with `NaN` for parameters participating in sloppy directions)
 - `param_names::Vector`
 
+The diagnostic concerns a Gaussian mean model with parameter-independent
+covariance. The eigenvalue ratio depends on the parameterisation and measures
+relative sensitivity at the chosen point. Full numerical rank alone gives no
+guarantee of small standard errors or global identifiability.
+
 # References
 - Gutenkunst, R. N., Waterfall, J. J., Casey, F. P., Brown, K. S., Myers,
   C. R., & Sethna, J. P. (2007). Universally sloppy parameter sensitivities in
   systems biology models. *PLoS Computational Biology*, *3*(10), e189.
+  [doi:10.1371/journal.pcbi.0030189](https://doi.org/10.1371/journal.pcbi.0030189).
 """
 function fisher_information_sensitivity(
     obs_mean_fn,
@@ -121,7 +129,8 @@ function fisher_information_sensitivity(
 
     # SVD of the whitened Jacobian preserves small singular values without
     # squaring the condition number prior to decomposition.
-    F_svd = svd(J_w; full = true)
+    # A tall Jacobian already has a full right basis in the thin SVD.
+    F_svd = svd(J_w; full = n_obs < p)
     eigenvalues = zeros(Float64, p)
     k_sv = length(F_svd.S)
     eigenvalues[1:k_sv] .= F_svd.S .^ 2
@@ -144,8 +153,8 @@ function fisher_information_sensitivity(
     end
 
     tol = rcond_tol * λ_max
-    id_idx = findall(>=(tol), eigenvalues)
-    sloppy_idx = findall(<(tol), eigenvalues)
+    id_idx = findall(λ -> λ > 0 && λ >= tol, eigenvalues)
+    sloppy_idx = findall(λ -> λ == 0 || λ < tol, eigenvalues)
     identifiable_rank = length(id_idx)
     practically_identifiable = identifiable_rank == p
 
@@ -155,12 +164,12 @@ function fisher_information_sensitivity(
 
     V_id = eigenvectors[:, id_idx]
     inv_λ_id = 1.0 ./ eigenvalues[id_idx]
-    cov_pinv = V_id * Diagonal(inv_λ_id) * V_id'
+    cov_diag = abs2.(V_id) * inv_λ_id
 
     parameter_se = Vector{Float64}(undef, p)
     for j in 1:p
         sloppy_weight = isempty(sloppy_idx) ? 0.0 : sum(abs2, view(sloppy_directions, j, :))
-        var_j = cov_pinv[j, j]
+        var_j = cov_diag[j]
         if sloppy_weight > 1e-6 || var_j <= 0.0 || !isfinite(var_j)
             parameter_se[j] = NaN
         else
@@ -203,15 +212,15 @@ function _bfgs_minimise(fn, u0::Vector{Float64}; max_iters::Int = 80, step_tol::
     m = length(u0)
     u = copy(u0)
     f_cur = Float64(fn(u))
-    isfinite(f_cur) || return u, f_cur
+    isfinite(f_cur) || return u, f_cur, false
 
     H = Matrix{Float64}(I, m, m)
     g = _central_gradient(fn, u)
-    all(isfinite, g) || return u, f_cur
+    all(isfinite, g) || return u, f_cur, false
 
     for _ in 1:max_iters
         if maximum(abs, g) <= step_tol
-            break
+            return u, f_cur, true
         end
         d = -(H * g)
         if dot(d, g) >= 0.0
@@ -245,7 +254,7 @@ function _bfgs_minimise(fn, u0::Vector{Float64}; max_iters::Int = 80, step_tol::
         step_rel = maximum(abs, s) / max(1.0, maximum(abs, u))
         u = u_next
         f_cur = f_next
-        step_rel <= step_tol && break
+        step_rel <= step_tol && return u, f_cur, true
 
         g_next = _central_gradient(fn, u)
         all(isfinite, g_next) || break
@@ -256,11 +265,11 @@ function _bfgs_minimise(fn, u0::Vector{Float64}; max_iters::Int = 80, step_tol::
         if sy > 1e-12 * sn * yn
             ρ = 1.0 / sy
             V = Matrix{Float64}(I, m, m) .- ρ .* (s * y')
-            H = 0.5 .* (V * H * V' .+ (V * H * V')') .+ ρ .* (s * s')
+            H = _symmetrize(V * H * V') .+ ρ .* (s * s')
         end
         g = g_next
     end
-    return u, f_cur
+    return u, f_cur, false
 end
 
 function _nelder_mead_minimise(fn, u0::Vector{Float64}; max_iters::Int = 80, step_tol::Float64 = 1e-6)
@@ -306,9 +315,11 @@ function _nelder_mead_minimise(fn, u0::Vector{Float64}; max_iters::Int = 80, ste
                 vals[end] = fr
             end
         else
-            xc = centroid .+ 0.5 .* (simplex[end] .- centroid)
+            outside = fr < vals[end]
+            endpoint = outside ? xr : simplex[end]
+            xc = centroid .+ 0.5 .* (endpoint .- centroid)
             fc = Float64(fn(xc))
-            if fc < vals[end]
+            if fc <= (outside ? fr : vals[end])
                 simplex[end] = xc
                 vals[end] = fc
             else
@@ -344,13 +355,20 @@ A `NamedTuple` with fields:
 - `profile_nll::Vector{Float64}`
 - `delta_nll::Vector{Float64}`: likelihood-ratio statistic ``2(\\ell_p(v) - \\ell_{\\min})``
 - `flat_profile::Bool`: `true` when `maximum(delta_nll) < 3.84` (``\\chi^2_{1,0.95}``),
-  indicating practical non-identifiability across `grid`
+  indicating that the supplied grid does not reach the nominal cutoff.
+
+The likelihood ratio is relative to the best value **on the supplied grid**.
+Use a grid containing a well-optimised unconstrained estimate and check both
+tails before interpreting an interval. Nuisance optimisation is local. Use
+unconstrained coordinates (for example, log rates for positive parameters).
+The chi-squared reference assumes a regular interior optimum.
 
 # References
 - Raue, A., Kreutz, C., Maiwald, T., Bachmann, J., Schilling, M.,
   Klingmüller, U., & Timmer, J. (2009). Structural and practical
   identifiability analysis of partially observed dynamical models by exploiting
   the profile likelihood. *Bioinformatics*, *25*(15), 1923–1929.
+  [doi:10.1093/bioinformatics/btp358](https://doi.org/10.1093/bioinformatics/btp358).
 """
 function profile_likelihood_grid(
     negloglik,
@@ -393,9 +411,12 @@ function profile_likelihood_grid(
                 end
                 return Float64(negloglik(θ_work))
             end
-            u_opt, f_opt = _bfgs_minimise(sub_obj, u_start; max_iters, step_tol)
-            if !isfinite(f_opt)
-                u_opt, f_opt = _nelder_mead_minimise(sub_obj, u_start; max_iters, step_tol)
+            u_opt, f_opt, converged = _bfgs_minimise(sub_obj, u_start; max_iters, step_tol)
+            if !converged
+                u_alt, f_alt = _nelder_mead_minimise(sub_obj, u_opt; max_iters, step_tol)
+                if isfinite(f_alt) && (!isfinite(f_opt) || f_alt < f_opt)
+                    u_opt, f_opt = u_alt, f_alt
+                end
             end
             return u_opt, f_opt
         end
@@ -405,7 +426,7 @@ function profile_likelihood_grid(
         right_order = sort([k for k in 1:n_grid if grid_vec[k] > θ_init[idx]]; by = k -> grid_vec[k])
 
         for branch in (left_order, right_order)
-            u_warm = copy(u0_free)
+            u_warm = u0_free
             for k in branch
                 u_opt, f_opt = solve_at(grid_vec[k], u_warm)
                 # Verify warm-start did not drift to a worse local minimum than θ0[-idx].

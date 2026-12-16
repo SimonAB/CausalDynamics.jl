@@ -182,8 +182,7 @@ const _ID_COLOR_NEUTRAL = "#cbd5e0"
 
 function _id_resolve_node(node, sym_to_idx::Dict{Symbol, Int}, n_vertices::Int)
     if node isa Integer
-        idx = Int(node)
-        return (1 <= idx <= n_vertices) ? idx : nothing
+        return 1 <= node <= n_vertices ? Int(node) : nothing
     elseif node isa Symbol
         return get(sym_to_idx, node, nothing)
     elseif node isa AbstractString
@@ -284,15 +283,12 @@ function plot_identification_result(
         yi = _id_resolve_temporal_node(query.outcome, query.t_outcome, sym_to_idx, n_vertices)
         ti === nothing || push!(treat_idx, ti)
         yi === nothing || push!(outcome_idx, yi)
-        if !isempty(result.temporal_nodes)
-            temp_adj = Int[]
-            for (var, t) in result.temporal_nodes
-                idx = _id_resolve_temporal_node(var, t, sym_to_idx, n_vertices)
-                idx === nothing || push!(temp_adj, idx)
-            end
-            if !isempty(temp_adj)
-                adj_idx = unique!(temp_adj)
-            end
+        # Adjustment in an unrolled graph refers to specific occurrences.
+        # A bare variable label can denote a different vertex in a custom plot.
+        empty!(adj_idx)
+        for (var, t) in result.temporal_nodes
+            idx = _id_resolve_temporal_node(var, t, sym_to_idx, n_vertices)
+            idx === nothing || push!(adj_idx, idx)
         end
     elseif query isa TransportQuery
         treat_idx = _id_resolve_nodes(query.treatment, sym_to_idx, n_vertices)
@@ -363,24 +359,16 @@ function plot_identification_result(
         node_colors[i] = _ID_COLOR_TREATMENT
     end
 
-    plot_kwargs = Dict{Symbol, Any}(kwargs)
-    if !haskey(plot_kwargs, :labels) && !haskey(plot_kwargs, :nlabels)
-        plot_kwargs[:nlabels] = labels
-    end
-    if !haskey(plot_kwargs, :node_color)
-        plot_kwargs[:node_color] = node_colors
-    end
-    if !haskey(plot_kwargs, :title)
-        plot_kwargs[:title] = "ID: $(result.strategy), identifiable=$(result.identifiable)"
-    end
-    if !haskey(plot_kwargs, :color_by)
-        plot_kwargs[:color_by] = false
-    end
-
-    fig, _ax, _p = dagplot(g; plot_kwargs...)
+    default_labels = haskey(kwargs, :labels) || haskey(kwargs, :nlabels) ? (;) : (; nlabels = labels)
+    fig, _ax, _p = dagplot(
+        g; default_labels..., node_color = node_colors, color_by = false,
+        title = "$(result.strategy) ($(result.identification_status))", kwargs...,
+    )
     return fig
 end
 
+# Earlier compatible DAGMakie versions have no hierarchical generic to extend.
+@static if isdefined(DAGMakie, :dagplot_hierarchical)
 """
     DAGMakie.dagplot_hierarchical(unrolling::HierarchicalUnrolling; by=:unit, kwargs...)
 
@@ -428,6 +416,7 @@ function DAGMakie.dagplot_hierarchical(
         group_labels = resolved_group_labels,
         kwargs...,
     )
+end
 end
 
 """

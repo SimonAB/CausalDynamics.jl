@@ -115,3 +115,14 @@ the [CDCS Book](https://simonab.github.io/causal-dynamics-book/).
 - Forré, P. & Mooij, J. M. (2020). [Causal calculus in the presence of cycles, latent confounders and selection bias](https://proceedings.mlr.press/v115/forre20a.html). *Proceedings of Machine Learning Research*, 115, 71–80. Key `forre2020calculus`.
 - Mooij, J. M. & Claassen, T. (2020). [Constraint-based causal discovery using partial ancestral graphs in the presence of cycles](https://arxiv.org/abs/2005.00610). Key `mooij2020cycles` for acyclification (Definition 3) used by `acyclify`.
 - Van Loan, C. F. (1978). [Computing integrals involving the matrix exponential](https://doi.org/10.1109/TAC.1978.1101743). *IEEE Transactions on Automatic Control*, 23(3), 395–404. Key `vanloan1978integrals`.
+
+## Proxy variables, smoothing and parameter information
+
+- Miao, W., Geng, Z. & Tchetgen Tchetgen, E. J. (2018). [Identifying causal effects with proxy variables of an unmeasured confounder](https://doi.org/10.1093/biomet/asy038). *Biometrika*, 105, 987–993. Key `miao2018proxy`.
+- Carter, C. K. & Kohn, R. (1994). [On Gibbs sampling for state space models](https://doi.org/10.1093/biomet/81.3.541). *Biometrika*, 81, 541–553. Key `carter1994gibbs`.
+- Frühwirth-Schnatter, S. (1994). [Data augmentation and dynamic linear models](https://doi.org/10.1111/j.1467-9892.1994.tb00184.x). *Journal of Time Series Analysis*, 15, 183–202. Key `fruhwirth1994dynamic`.
+- Godsill, S. J., Doucet, A. & West, M. (2004). [Monte Carlo smoothing for nonlinear time series](https://doi.org/10.1198/016214504000000151). *Journal of the American Statistical Association*, 99, 156–168. Key `godsill2004smoothing`.
+- Wan, E. A. & van der Merwe, R. (2000). [The unscented Kalman filter for nonlinear estimation](https://doi.org/10.1109/ASSPCC.2000.882463). *IEEE Adaptive Systems for Signal Processing, Communications, and Control Symposium*, 153–158.
+- Särkkä, S. (2008). [Unscented Rauch–Tung–Striebel smoother](https://doi.org/10.1109/TAC.2008.919531). *IEEE Transactions on Automatic Control*, 53, 845–849.
+- Gutenkunst, R. N. et al. (2007). [Universally sloppy parameter sensitivities in systems biology models](https://doi.org/10.1371/journal.pcbi.0030189). *PLoS Computational Biology*, 3, e189.
+- Raue, A. et al. (2009). [Structural and practical identifiability analysis of partially observed dynamical models by exploiting the profile likelihood](https://doi.org/10.1093/bioinformatics/btp358). *Bioinformatics*, 25, 1923–1929.

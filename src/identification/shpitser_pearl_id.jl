@@ -37,6 +37,7 @@ struct IDProbability <: IDFormula
     vars::Vector{Int}
     given::Vector{Int}
 end
+IDProbability(vars::Vector{Int}) = IDProbability(vars, Int[])
 
 """
     IDProduct(factors)
@@ -241,12 +242,13 @@ end
 function _deterministic_toposort(g::AbstractGraph)::Vector{Int}
     n = nv(g)
     indeg = Int[length(inneighbors(g, v)) for v in 1:n]
-    ready = Int[v for v in 1:n if indeg[v] == 0]
+    # The least available index breaks ties without repeatedly sorting the frontier.
+    ready = BitSet(v for v in 1:n if iszero(indeg[v]))
     order = Int[]
     sizehint!(order, n)
     while !isempty(ready)
-        sort!(ready; rev = true)
-        u = pop!(ready)
+        u = first(ready)
+        delete!(ready, u)
         push!(order, u)
         for v in outneighbors(g, u)
             indeg[v] -= 1
@@ -257,45 +259,15 @@ function _deterministic_toposort(g::AbstractGraph)::Vector{Int}
     return order
 end
 
-function _ancestors_in_subgraph(
-    g::AbstractGraph,
-    seeds::Vector{Int},
-    active_set::Set{Int},
-)::Vector{Int}
-    visited = Set{Int}()
+# In a mutilated graph a treatment is still its own ancestor, but traversal
+# stops there. Each vertex is enqueued once, including when there are bows.
+function _id_ancestors(g::AbstractGraph, seeds, active, cut_incoming = ())
+    visited = BitSet()
     queue = Int[]
-    for s in seeds
-        if (s in active_set) && !(s in visited)
-            push!(visited, s)
-            push!(queue, s)
-        end
-    end
-    head = 1
-    while head <= length(queue)
-        u = queue[head]
-        head += 1
-        for p in inneighbors(g, u)
-            if (p in active_set) && !(p in visited)
-                push!(visited, p)
-                push!(queue, p)
-            end
-        end
-    end
-    return sort!(collect(visited))
-end
-
-function _ancestors_in_mutilated(
-    g::AbstractGraph,
-    seeds::Vector{Int},
-    cut_incoming::Set{Int},
-    active_set::Set{Int},
-)::Vector{Int}
-    visited = Set{Int}()
-    queue = Int[]
-    for s in seeds
-        if (s in active_set) && !(s in visited)
-            push!(visited, s)
-            push!(queue, s)
+    for v in seeds
+        if v in active && !(v in visited)
+            push!(visited, v)
+            push!(queue, v)
         end
     end
     head = 1
@@ -303,14 +275,14 @@ function _ancestors_in_mutilated(
         u = queue[head]
         head += 1
         u in cut_incoming && continue
-        for p in inneighbors(g, u)
-            if (p in active_set) && !(p in visited)
-                push!(visited, p)
-                push!(queue, p)
+        for v in inneighbors(g, u)
+            if v in active && !(v in visited)
+                push!(visited, v)
+                push!(queue, v)
             end
         end
     end
-    return sort!(collect(visited))
+    return visited
 end
 
 function _free_vars(f::IDFormula)::Set{Int}
@@ -501,15 +473,19 @@ function _id_recurse(
     topo::Vector{Int},
     Y::Vector{Int},
     X::Vector{Int},
-    P::_IDDist,
+    P::Union{Nothing, _IDDist},
     V::Vector{Int},
 )
+    # A Boolean query follows the same district recursion without building kernels.
+    decided = (ok = true, formula = nothing, hedge = nothing)
     if isempty(Y)
+        isnothing(P) && return decided
         return (ok = true, formula = IDOne(), hedge = nothing)
     end
 
     # Line 1: X == ∅ -> ∑_{V \ Y} P(V)
     if isempty(X)
+        isnothing(P) && return decided
         if P isa _ObsJoint
             return (ok = true, formula = IDProbability(_order_by_topo(Y, topo), Int[]), hedge = nothing)
         else
@@ -521,11 +497,11 @@ function _id_recurse(
     V_set = Set{Int}(V)
 
     # Line 2: V \ An(Y)_G != ∅ -> restrict to An(Y)_G
-    anc_Y = _ancestors_in_subgraph(g, Y, V_set)
+    anc_Y = collect(_id_ancestors(g, Y, V_set))
     if length(anc_Y) < length(V)
         X_A = sort!(intersect(X, anc_Y))
-        P_A = if P isa _ObsJoint
-            _ObsJoint()
+        P_A = if !(P isa _ComputedDist)
+            P
         else
             marg = _order_by_topo(setdiff(V, anc_Y), topo)
             _ComputedDist(_marginalise(P.expr, marg))
@@ -535,7 +511,7 @@ function _id_recurse(
 
     # Line 3: W = (V \ X) \ An(Y)_{G_{\overline{X}}} != ∅ -> absorb W into X
     X_set = Set{Int}(X)
-    anc_mutil = Set{Int}(_ancestors_in_mutilated(g, Y, X_set, V_set))
+    anc_mutil = _id_ancestors(g, Y, V_set, X_set)
     W = Int[v for v in V if !(v in X_set) && !(v in anc_mutil)]
     if !isempty(W)
         X_new = sort!(union(X, W))
@@ -551,8 +527,9 @@ function _id_recurse(
             X_i = sort!(setdiff(V, S_i))
             res_i = _id_recurse(g, norm_bidir, topo, S_i, X_i, P, V)
             res_i.ok || return res_i
-            push!(sub_formulas, res_i.formula)
+            isnothing(P) || push!(sub_formulas, res_i.formula)
         end
+        isnothing(P) && return decided
         prod_expr = _id_product(sub_formulas)
         marg = _order_by_topo(setdiff(V, union(Y, X)), topo)
         formula = isempty(marg) ? prod_expr : _marginalise(prod_expr, marg)
@@ -577,6 +554,7 @@ function _id_recurse(
 
     # Line 6: S ∈ C(G)
     if any(==(S), comps_G)
+        isnothing(P) && return decided
         factors = IDFormula[]
         for (pos, v_i) in enumerate(pi_V)
             v_i in S_set || continue
@@ -598,6 +576,8 @@ function _id_recurse(
         end
     end
     S_prime === nothing && error("Internal error in Shpitser-Pearl ID: no enclosing c-component for $S")
+    X_prime = sort!(intersect(X, S_prime))
+    isnothing(P) && return _id_recurse(g, norm_bidir, topo, Y, X_prime, nothing, S_prime)
     S_prime_set = Set{Int}(S_prime)
 
     factors = IDFormula[]
@@ -607,7 +587,6 @@ function _id_recurse(
         push!(factors, _cond_factor(P, v_i, pre, V))
     end
     p_prime = _id_product(factors)
-    X_prime = sort!(intersect(X, S_prime))
     return _id_recurse(g, norm_bidir, topo, Y, X_prime, _ComputedDist(p_prime), S_prime)
 end
 
@@ -731,6 +710,19 @@ end
 
 Base.show(io::IO, f::IDFormula) = print(io, format_id_formula(f))
 
+function _id_inputs(g, bidirected, X, Y, node_names)
+    validate_causal_graph(g)
+    names = _resolve_node_names(g, node_names)
+    norm_bidir = _sp_normalize_bidirected(g, bidirected)
+    X_vec = _sp_resolve_nodes(g, X, names, "Treatment")
+    Y_vec = _sp_resolve_nodes(g, Y, names, "Outcome")
+    isdisjoint(Set(X_vec), Set(Y_vec)) || throw(ArgumentError(
+        "Treatment X and outcome Y must be disjoint; got overlap $(intersect(X_vec, Y_vec))",
+    ))
+
+    return names, norm_bidir, X_vec, Y_vec
+end
+
 """
     shpitser_pearl_id(g, bidirected, X, Y; node_names=nothing) -> IDResult
     shpitser_pearl_id(g, X, Y; node_names=nothing) -> IDResult
@@ -754,15 +746,7 @@ function shpitser_pearl_id(
     Y;
     node_names = nothing,
 )::IDResult
-    validate_causal_graph(g)
-    names = _resolve_node_names(g, node_names)
-    norm_bidir = _sp_normalize_bidirected(g, bidirected)
-    X_vec = _sp_resolve_nodes(g, X, names, "Treatment")
-    Y_vec = _sp_resolve_nodes(g, Y, names, "Outcome")
-    isdisjoint(Set(X_vec), Set(Y_vec)) || throw(ArgumentError(
-        "Treatment X and outcome Y must be disjoint; got overlap $(intersect(X_vec, Y_vec))",
-    ))
-
+    names, norm_bidir, X_vec, Y_vec = _id_inputs(g, bidirected, X, Y, node_names)
     V_all = collect(1:nv(g))
     comps_all = _c_components_sorted(norm_bidir, V_all)
     topo = _deterministic_toposort(g)
@@ -821,14 +805,18 @@ identify_formula(pg::PathGraph, X, Y)::IDResult =
 Return `true` iff ``P_x(y)`` is nonparametrically identifiable in `(g, bidirected)`
 according to the Shpitser–Pearl (2006) `ID` algorithm.
 """
-is_identifiable(g::AbstractGraph, bidirected, X, Y; node_names = nothing)::Bool =
-    shpitser_pearl_id(g, bidirected, X, Y; node_names = node_names).identifiable
+function is_identifiable(g::AbstractGraph, bidirected, X, Y; node_names = nothing)::Bool
+    _, edges, x, y = _id_inputs(g, bidirected, X, Y, node_names)
+    # Fully observed DAGs admit the truncated factorisation.
+    isempty(edges) && return true
+    return _id_recurse(g, edges, Int[], y, x, nothing, collect(1:nv(g))).ok
+end
 
 is_identifiable(g::AbstractGraph, X, Y; node_names = nothing)::Bool =
-    shpitser_pearl_id(g, Tuple{Int, Int}[], X, Y; node_names = node_names).identifiable
+    is_identifiable(g, (), X, Y; node_names)
 
 is_identifiable(pg::PathGraph, X, Y)::Bool =
-    shpitser_pearl_id(pg, X, Y).identifiable
+    is_identifiable(pg.directed, pg.bidirected, X, Y; node_names = pg.labels)
 
 """
     identify(g::AbstractGraph, bidirected::AbstractVector{<:Tuple{<:Integer,<:Integer}}, query::TotalEffectQuery; node_names=nothing, missingness=nothing) -> IdentificationResult

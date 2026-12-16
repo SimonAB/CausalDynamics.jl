@@ -217,6 +217,23 @@ end
         @test isnan(sens_part.parameter_se[2])
     end
 
+    @testset "Whitened sensitivity rank for tall and wide Jacobians" begin
+        times = collect(range(0.0, 1.0; length = 2_000))
+        tall = fisher_information_sensitivity(θ -> θ[1] .+ θ[2] .* times, [0.0, 0.0], 1.0)
+        @test tall.identifiable_rank == 2
+        @test size(tall.eigenvectors) == (2, 2)
+        @test tall.fim ≈ [2_000.0 sum(times); sum(times) sum(abs2, times)]
+        tall_diagonal = fisher_information_sensitivity(
+            θ -> θ[1] .+ θ[2] .* times, [0.0, 0.0], Diagonal(ones(length(times))),
+        )
+        @test tall_diagonal.fim ≈ tall.fim
+
+        wide = fisher_information_sensitivity(θ -> [θ[1] + θ[2]], zeros(3), 1.0; rcond_tol = 0.0)
+        @test wide.identifiable_rank == 1
+        @test size(wide.sloppy_directions) == (3, 2)
+        @test wide.jacobian * wide.sloppy_directions ≈ zeros(1, 2) atol = 1e-12
+    end
+
     @testset "UKF edge cases: 1D state/obs and all-missing trajectory" begin
         f1(x, t) = [0.9 * x[1]]
         h1(x, t) = [1.5 * x[1]]
@@ -231,6 +248,14 @@ end
         for t in 1:5
             @test res_miss.smoothed_cov[t] ≈ res_miss.filtered_cov[t] atol = 1e-12
         end
+    end
+
+    @testset "Profile fallback on unavailable finite differences" begin
+        # The finite difference at the initial nuisance coordinate straddles a
+        # hard domain bound. The optimum lies in the simplex's initial direction.
+        nll(θ) = θ[2] < 0 ? Inf : (θ[1] - 1)^2 + (θ[2] - 0.4)^2
+        prof = profile_likelihood_grid(nll, [1.0, 0.0], 1, [0.0, 1.0, 2.0])
+        @test prof.profile_nll ≈ [1.0, 0.0, 1.0] atol = 1e-10
     end
 
     @testset "Profile likelihood grid: sharp identifiable vs flat non-identifiable" begin

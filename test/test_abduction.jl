@@ -342,6 +342,44 @@ using CausalDynamics
         @test maximum(abs, smc_vec.cf_mean .- lg.cf_mean) < 0.25
     end
 
+    @testset "Singular Gaussian evidence" begin
+        # Two noiseless channels observe exactly the same random state.
+        y = reshape([0.4, 0.4], 2, 1)
+        H = ones(2, 1)
+        args = (1.0, H, 0.0, zeros(2, 2), 0.0, 1.0)
+        res = abduct_linear_gaussian(y, args...; n_draws = 20, rng = MersenneTwister(609))
+        @test all(x -> isapprox(x, 0.4; atol = 1e-9), res.factual_draws)
+        @test res.loglik ≈ -0.5 * (log(2π) + log(2.0) + 0.4^2)
+
+        y[2] = -0.4
+        @test_throws ArgumentError abduct_linear_gaussian(y, args...; n_draws = 1)
+    end
+
+    @testset "Conditional innovation when a transition has two inverses" begin
+        transition = (x, t, u) -> u^2
+        logdensity = (x, prev, t) -> -0.5 * (log(2π * x) + x)
+        sample_noise = (rng, t) -> randn(rng)
+        # Unit Gaussian noise conditional on its square has two equiprobable signs.
+        conditional_noise = (rng, next, prev, t) -> (rand(rng, Bool) ? 1 : -1) * sqrt(next)
+        args = ([missing, 0.8], transition, (y, x, t) -> -0.5 * ((y - x) / 0.2)^2, rng -> 0.0)
+        res = abduct_nonlinear_smc(
+            args...; noise_sampler = sample_noise, transition_logdensity = logdensity,
+            abduct_noise = conditional_noise, cf_transition = (x, t, u) -> u,
+            n_draws = 200, rng = MersenneTwister(610),
+        )
+        @test res.cf_draws[1, 2, :] .^ 2 ≈ res.factual_draws[1, 2, :]
+        @test 60 < count(>(0), res.cf_draws[1, 2, :]) < 140
+        @test_throws ArgumentError abduct_nonlinear_smc(
+            args...; noise_sampler = sample_noise, transition_logdensity = logdensity,
+            abduct_noise = (rng, next, prev, t) -> 0.0, n_draws = 1,
+            rng = MersenneTwister(610),
+        )
+        @test_throws ArgumentError abduct_nonlinear_smc(
+            [0.0], transition, (y, x, t) -> -Inf, rng -> 0.0;
+            noise_sampler = sample_noise, n_particles = 10,
+        )
+    end
+
     @testset "Edge cases and input validation" begin
         # T = 0 single-time-step boundary
         res0 = abduct_linear_gaussian(reshape([0.5], 1, 1), 0.9, 1.0, 0.1, 0.1, 0.0, 1.0; n_draws = 20)

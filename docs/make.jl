@@ -31,8 +31,10 @@ makedocs(
             "Nonlinear dynamics" => "dscm-solver.md",
             "Eliminating immune memory" => "path-transformations.md",
             "Path-level causal reasoning" => "path-calculus.md",
+            "Noisy measurements and counterfactuals" => "noisy-dynamics.md",
         ],
         "Guides" => [
+            "Hidden common causes" => "hidden-causes.md",
             "Adjustment for a total effect" => "adjustment.md",
             "Worked examples" => "examples.md",
             "Hierarchical & nested units" => "hierarchy.md",

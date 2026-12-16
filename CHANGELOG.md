@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-16
+
+### Added
+
+- Semi-Markovian identification via the Shpitser–Pearl `ID` algorithm (`shpitser_pearl_id`, `is_identifiable`, `identify_formula`) with c-component factorisation and hedge witnesses.
+- `FrontdoorQuery`, conditional `InstrumentalVariableQuery`, and `ProximalQuery` identification routes wired into `identify`, alongside Bareinboim–Pearl $S$-admissibility transport certification (`certify_transport`) and polynomial selection separator search.
+- Stochastic L3 abduction for noisy observations (`abduct_linear_gaussian` via Carter–Kohn FFBS and `abduct_nonlinear_smc` via FFBSi), multivariate nonlinear UKF filtering/smoothing (`ukf_filter_smooth`), and practical identifiability diagnostics (`fisher_information_sensitivity`, `profile_likelihood_grid`).
+- Role-coded `plot_identification_result` and `dagplot_hierarchical` support in `CausalDynamicsDAGMakieExt`.
+- New Documenter guides for hidden causes (`docs/src/hidden-causes.md`) and noisy dynamics (`docs/src/noisy-dynamics.md`).
+
+### Changed
+
+- Reduced allocations in Fisher information sensitivity and Boolean identification checks.
+
 ## [0.10.1] - 2026-12-15
 
 ### Changed

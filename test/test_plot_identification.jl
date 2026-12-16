@@ -5,7 +5,7 @@ using Graphs
 using Test
 import DAGMakie
 import CairoMakie
-using Makie: Figure
+using CairoMakie: Figure
 
 function _extracted_node_colors(fig::Figure)
     ax = first(fig.content)
@@ -32,6 +32,9 @@ end
         @test cols_te[1] == "#2f855a" # adjustment
         @test cols_te[4] == "#cbd5e0" # neutral
         @test length(unique(cols_te)) == 4
+
+        custom = plot_identification_result(g, res_te; node_names = names, node_color = fill("#111111", 4))
+        @test _extracted_node_colors(custom) == fill("#111111", 4)
 
         # Backward-compatible Int query without node_names
         res_int = identify(g, TotalEffectQuery(2, 3))
@@ -183,16 +186,22 @@ end
         @test cols[temporal_node(u, :W, 0)] == "#2f855a"
     end
 
-    @testset "HierarchicalUnrolling dagplot_hierarchical" begin
-        spec = HierarchicalNestingSpec(
-            [:W, :A, :Y],
-            [(:W, :A), (:W, :Y), (:A, :Y)];
-            cluster_variable = :U,
-            affects = [:Y],
-        )
-        un = unroll_hierarchical_dag(spec, 3; n_clusters = 2)
-        fig, _ax, p = DAGMakie.dagplot_hierarchical(un)
-        @test fig isa Figure
-        @test length(p[:node_pos][]) == nv(un.graph)
+    if isdefined(DAGMakie, :dagplot_hierarchical)
+        @testset "HierarchicalUnrolling dagplot_hierarchical" begin
+            spec = HierarchicalNestingSpec(
+                [:W, :A, :Y],
+                [(:W, :A), (:W, :Y), (:A, :Y)];
+                cluster_variable = :U,
+                affects = [:Y],
+            )
+            un = unroll_hierarchical_dag(spec, 3; n_clusters = 2)
+            fig, _ax, p = DAGMakie.dagplot_hierarchical(un)
+            @test fig isa Figure
+            @test length(p[:node_pos][]) == nv(un.graph)
+            fig_cluster, _ax_cluster, p_cluster = DAGMakie.dagplot_hierarchical(un; by = :cluster)
+            @test fig_cluster isa Figure
+            @test length(p_cluster[:node_pos][]) == nv(un.graph)
+            @test p_cluster[:node_pos][] != p[:node_pos][]
+        end
     end
 end

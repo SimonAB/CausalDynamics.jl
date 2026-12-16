@@ -17,6 +17,8 @@ Whitehead glossary terms live in the book
 | Layer | Role | Typical API |
 |-------|------|-------------|
 | Graphs | DAG validation, ancestral sets, paths | `is_dag`, `get_ancestors`, `find_backdoor_paths` |
+| Hidden common causes | [Identification in acyclic mixed graphs](hidden-causes.md) | `identify_formula`, `is_identifiable` |
+| Noisy measurements | [State smoothing, replay and parameter sensitivity](noisy-dynamics.md) | `abduct_linear_gaussian`, `abduct_nonlinear_smc`, `ukf_filter_smooth`, `fisher_information_sensitivity` |
 | Identification | Criteria for adjustment / instruments | `d_separated`, `backdoor_adjustment_set`, frontdoor, IV |
 | Static SCM | One-shot settlement given `U` | `GraphSCM`, `DoIntervention`, `simulate_scm`, `compute_counterfactual` |
 | Discrete-time CDM | Trajectories over occasions | `DiscreteTimeCDM`, `DoSequence`, `simulate`, `counterfactual` |
@@ -32,7 +34,7 @@ Whitehead glossary terms live in the book
 | Interventional means | Monte Carlo g-computation (discrete) | `g_computation` on `DiscreteTimeCDM` |
 | Continuous functionals | Monte Carlo g-computation (SciML) | `ContinuousEffectFunctional`, `g_computation` on `ContinuousCDMSpec` |
 | Time-indexed ID | Unrolled lag DAGs; support-driven node multiplicity; direct lag-template identification | `TemporalNodeSpec`, `TemporalDAGSpec`, `unroll_temporal_dag`, `causal_projection`, `identify(spec, query; horizon)`, `temporal_backdoor_adjustment_set` / `temporal_backdoor_adjustment_nodes` |
-| Transport ID | Domain covariates in adjustment | `TransportQuery` → `:transport_backdoor` |
+| Transport ID | Domain adjustment or a search for S-admissibility | `TransportQuery`, `certify_transport` |
 
 **Core dependencies** are Graphs, PrecompileTools and Julia standard libraries. IV, path enumeration, SCM/CDM simulation, and estimation bridges are owned here.
 
@@ -58,7 +60,6 @@ Whitehead glossary terms live in the book
 | UniversalDiffEq hard dependency | Deferred; optional advanced trainer only ([SCIML recipes](SCIML_INTEGRATION.md)) |
 | Flux-in-core | Deferred; Flux via MLJFlux / application encoders; Lux for mechanisms |
 | Full MIRS / Twins cohort fixtures | Deferred; synthetic spectra in `docs/stress/` |
-| Full symbolic do-calculus / ModelingToolkit ID | Stubs only (`is_identifiable`, `SymbolicSCM`); unexported until implemented |
 | Relational identification across unseen skeletons | Grounding prototype only; mechanism invariance and transport assumptions remain caller-specified |
 | Process metaphysics vocabulary | CDCS book prose, not package exports |
 

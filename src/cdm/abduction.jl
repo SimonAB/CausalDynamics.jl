@@ -155,8 +155,19 @@ function _kalman_filter_forward(Y_mat, F_mat, H_mat, Q_mat, R_mat, μ0_vec, P0_m
                 loglik += -0.5 * (length(obs_idx) * log(2π) + logdet(C) + dot(innov, C \ innov))
                 K = Matrix{Float64}((C \ (H_obs * P_curr))')
             else
-                S_pinv = pinv(Symmetric(S))
-                K = P_curr * H_obs' * S_pinv
+                # A degenerate Gaussian has density on its affine support.
+                E = eigen(Symmetric(S))
+                tol = length(obs_idx) * eps(maximum(abs, E.values))
+                supported = E.values .> tol
+                U = E.vectors[:, supported]
+                λ = E.values[supported]
+                z = U' * innov
+                residual = innov - U * z
+                scale = max(norm(y_obs), norm(H_obs * m_curr), sqrt(maximum(abs, E.values)))
+                norm(residual) <= 64 * eps(scale) ||
+                    throw(ArgumentError("observation at t=$(k - 1) is outside the Gaussian support"))
+                loglik += -0.5 * (length(λ) * log(2π) + sum(log, λ; init = 0.0) + sum(abs2.(z) ./ λ))
+                K = (P_curr * H_obs' * U) * Diagonal(inv.(λ)) * U'
             end
             m_curr = m_curr + K * innov
             IKH = I_d - K * H_obs
@@ -204,13 +215,19 @@ function _carter_kohn_ffbs(
 
     terminal_factor = _factor_mvn(filtered_cov[n_steps])
     draws = Array{Float64, 3}(undef, d, n_steps, n_draws)
+    z = Vector{Float64}(undef, d)
+    centred_next = similar(z)
 
-    for s in 1:n_draws
-        draws[:, n_steps, s] = filtered_mean[:, n_steps] + terminal_factor * randn(rng, d)
+    @views for s in 1:n_draws
+        terminal = draws[:, n_steps, s]
+        mul!(terminal, terminal_factor, randn!(rng, z))
+        terminal .+= filtered_mean[:, n_steps]
         for k in T:-1:1
-            μ_back = filtered_mean[:, k] +
-                     gains[k] * (view(draws, :, k + 1, s) - view(pred_mean, :, k + 1))
-            draws[:, k, s] = μ_back + cond_factors[k] * randn(rng, d)
+            state = draws[:, k, s]
+            centred_next .= draws[:, k + 1, s] .- pred_mean[:, k + 1]
+            mul!(state, cond_factors[k], randn!(rng, z))
+            mul!(state, gains[k], centred_next, 1.0, 1.0)
+            state .+= filtered_mean[:, k]
         end
     end
 
@@ -239,10 +256,8 @@ function _summarise_abduction_draws(
     for k in 1:n_steps, i in 1:d
         cf_slice = view(cf_draws, i, k, :)
         eff_slice = view(effect_draws, i, k, :)
-        cf_lower[i, k] = quantile(cf_slice, q_low)
-        cf_upper[i, k] = quantile(cf_slice, q_high)
-        effect_lower[i, k] = quantile(eff_slice, q_low)
-        effect_upper[i, k] = quantile(eff_slice, q_high)
+        cf_lower[i, k], cf_upper[i, k] = quantile(cf_slice, (q_low, q_high))
+        effect_lower[i, k], effect_upper[i, k] = quantile(eff_slice, (q_low, q_high))
     end
 
     return (;
@@ -287,7 +302,9 @@ A `NamedTuple` with fields:
 - `effect_mean`, `effect_lower`, `effect_upper`: `(d, T + 1)` summaries of ``X^{\\text{cf}} - X``
 - `filtered_mean`: `(d, T + 1)` Kalman filtered means
 - `filtered_cov`: `Vector{Matrix{Float64}}` of length `T + 1`
-- `loglik`: marginal log-likelihood ``\\log p(Y_{0:T})``
+- `loglik`: marginal log-likelihood ``\\log p(Y_{0:T})``. A singular
+  innovation contributes a log-density on its affine support. Observations
+  incompatible with a deterministic constraint raise an error.
 - `n_draws`, `level`
 
 # References
@@ -296,6 +313,7 @@ A `NamedTuple` with fields:
   [doi:10.1093/biomet/81.3.541](https://doi.org/10.1093/biomet/81.3.541).
 - Frühwirth-Schnatter, S. (1994). Data augmentation and dynamic linear models.
   *Journal of Time Series Analysis*, *15*(2), 183–202.
+  [doi:10.1111/j.1467-9892.1994.tb00184.x](https://doi.org/10.1111/j.1467-9892.1994.tb00184.x).
 """
 function abduct_linear_gaussian(
     Y,
@@ -433,7 +451,7 @@ function _systematic_resample(rng::Random.AbstractRNG, w::Vector{Float64})
     j = 1
     @inbounds for i in 1:n
         u = u0 + (i - 1) / n
-        while u > cdf + w[j] && j < n
+        while u >= cdf + w[j] && j < n
             cdf += w[j]
             j += 1
         end
@@ -447,25 +465,20 @@ function _categorical_draw(rng::Random.AbstractRNG, probs::Vector{Float64})
     cdf = 0.0
     @inbounds for i in eachindex(probs)
         cdf += probs[i]
-        if u <= cdf
+        if u < cdf
             return i
         end
     end
     return length(probs)
 end
 
-function _normalise_log_weights(logw::Vector{Float64}, n_particles::Int)
+function _normalise_log_weights(logw::Vector{Float64}, t::Int)
     max_lw = maximum(logw)
-    if !isfinite(max_lw)
-        w = fill(1.0 / n_particles, n_particles)
-        return w, -Inf, 1.0
-    end
+    isfinite(max_lw) || throw(ArgumentError(
+        "no finite particle weights at t=$t; check observation likelihood and particle support",
+    ))
     w = exp.(logw .- max_lw)
     sum_w = sum(w)
-    if !isfinite(sum_w) || sum_w <= 0.0
-        w = fill(1.0 / n_particles, n_particles)
-        return w, -Inf, 1.0
-    end
     ll_inc = max_lw + log(sum_w)
     w ./= sum_w
     ess = 1.0 / sum(abs2, w)
@@ -503,7 +516,7 @@ function _forward_bootstrap_pf(
     particles[1] = p0
     ancestors[1] = collect(1:n_particles)
     noises[1] = Vector{Any}(undef, 0)
-    w0, ll0, ess0 = _normalise_log_weights(logw0, n_particles)
+    w0, ll0, ess0 = _normalise_log_weights(logw0, 0)
     weights[1] = w0
     ess[1] = ess0
     loglik = ll0
@@ -517,7 +530,7 @@ function _forward_bootstrap_pf(
             log_base_w = fill(-log(n_particles), n_particles)
         else
             anc = collect(1:n_particles)
-            log_base_w = log.(max.(prev_w, 1e-300))
+            log_base_w = log.(prev_w)
         end
 
         pk = Vector{Any}(undef, n_particles)
@@ -537,7 +550,7 @@ function _forward_bootstrap_pf(
         particles[k] = pk
         ancestors[k] = anc
         noises[k] = uk
-        wk, llk, essk = _normalise_log_weights(logwk, n_particles)
+        wk, llk, essk = _normalise_log_weights(logwk, t)
         weights[k] = wk
         ess[k] = essk
         loglik += llk
@@ -713,6 +726,7 @@ function _backward_ffbsi(
     transition,
     noise_sampler,
     transition_logdensity,
+    abduct_noise,
     n_draws::Int,
     d::Int,
     rng::Random.AbstractRNG,
@@ -725,20 +739,21 @@ function _backward_ffbsi(
     kernels_by_t = transition_logdensity === nothing ?
         Vector{Vector{_LocalGaussianKernel}}(undef, T) : nothing
 
-    if T >= 1
-        m_probe = min(max(64, 4 * d), 128)
-        for t in 1:T
-            u_probes = Any[noise_sampler(rng, t) for _ in 1:m_probe]
-            u_probes_by_t[t] = u_probes
-            if transition_logdensity === nothing
-                kernels_by_t[t] = _build_transition_kernels(particles[t], t, transition, u_probes, d)
-            end
+    m_probe = min(max(64, 4 * d), 128)
+    for t in 1:T
+        needs_probes = transition_logdensity === nothing ||
+                       (abduct_noise === nothing && first(_pack_noise(noises[t + 1][1])) === nothing)
+        u_probes = needs_probes ? Any[noise_sampler(rng, t) for _ in 1:m_probe] : Any[]
+        u_probes_by_t[t] = u_probes
+        if transition_logdensity === nothing
+            kernels_by_t[t] = _build_transition_kernels(particles[t], t, transition, u_probes, d)
         end
     end
 
     factual_trajs = Vector{Vector{Any}}(undef, n_draws)
     abducted_noises = Vector{Vector{Any}}(undef, n_draws)
     log_bw = Vector{Float64}(undef, n_particles)
+    bw = similar(log_bw)
 
     for s in 1:n_draws
         x_traj = Vector{Any}(undef, n_steps)
@@ -755,41 +770,46 @@ function _backward_ffbsi(
 
             if transition_logdensity !== nothing
                 for i in 1:n_particles
-                    log_bw[i] = log(max(w_prev[i], 1e-300)) +
+                    log_bw[i] = log(w_prev[i]) +
                                 Float64(transition_logdensity(x_next, particles[k_prev][i], t))
                 end
             else
                 x_next_vec = _state_to_vec(x_next)
                 kernels = kernels_by_t[t]
                 for i in 1:n_particles
-                    log_bw[i] = log(max(w_prev[i], 1e-300)) +
+                    log_bw[i] = log(w_prev[i]) +
                                 _eval_kernel_logpdf(kernels[i], x_next_vec)
                 end
             end
 
             max_lb = maximum(log_bw)
-            j_prev = if isfinite(max_lb)
-                bw = exp.(log_bw .- max_lb)
-                sum_bw = sum(bw)
-                if isfinite(sum_bw) && sum_bw > 0.0
-                    bw ./= sum_bw
-                    _categorical_draw(rng, bw)
-                else
-                    ancestors[k_next][j_next]
-                end
-            else
-                ancestors[k_next][j_next]
-            end
+            isfinite(max_lb) || throw(ArgumentError(
+                "no finite backward weights at t=$t; check the transition density",
+            ))
+            bw .= exp.(log_bw .- max_lb)
+            bw ./= sum(bw)
+            j_prev = _categorical_draw(rng, bw)
 
             x_prev = particles[k_prev][j_prev]
             x_traj[k_prev] = x_prev
-            if j_prev == ancestors[k_next][j_next]
-                u_traj[t] = noises[k_next][j_next]
+            u = if abduct_noise !== nothing
+                abduct_noise(rng, x_next, x_prev, t)
+            elseif j_prev == ancestors[k_next][j_next]
+                noises[k_next][j_next]
             else
-                u_traj[t] = _abduct_step_noise(
+                _abduct_step_noise(
                     transition, x_prev, t, x_next, noises[k_next][j_next], u_probes_by_t[t],
                 )
             end
+            if abduct_noise !== nothing || j_prev != ancestors[k_next][j_next]
+                replayed = _state_to_vec(transition(x_prev, t, u))
+                target = _state_to_vec(x_next)
+                isapprox(replayed, target; atol = 1e-8, rtol = 1e-8) ||
+                    throw(ArgumentError(
+                        "abducted noise does not replay the factual state at t=$t; supply a compatible abduct_noise",
+                    ))
+            end
+            u_traj[t] = u
             j_next = j_prev
         end
 
@@ -803,7 +823,7 @@ end
 """
     abduct_nonlinear_smc(Y, transition, obs_loglik, init_sampler;
         noise_sampler, cf_transition=transition, transition_logdensity=nothing,
-        n_particles=300, n_draws=100, level=0.95, rng=Random.default_rng())
+        abduct_noise=nothing, n_particles=300, n_draws=100, level=0.95, rng=Random.default_rng())
     abduct_nonlinear_smc(Y, transition, obs_loglik, init_sampler, noise_sampler; kwargs...)
 
 Perform Level-3 counterfactual abduction and replay for a discrete-time nonlinear
@@ -819,7 +839,18 @@ Godsill, Doucet & West (2004) backward-simulation particle smoothing (FFBSi).
 - `noise_sampler(rng, t) -> u_t`: exogenous innovation sampler for ``t = 1, \\dots, T``
 - `cf_transition(x_cf_prev, t, u_t) -> x_cf_t`: counterfactual transition replaying the abducted `u_t`
 - `transition_logdensity`: optional `(x_next, x_prev, t) -> Float64` log-density; when omitted,
-  a local Gaussian transition kernel is estimated from `transition` and `noise_sampler`
+  a local Gaussian transition kernel is estimated from `transition` and `noise_sampler`.
+- `abduct_noise(rng, x_next, x_prev, t) -> u_t`: optional inverse for a
+  one-to-one noise map, or sampler from the conditional innovation law given the
+  adjacent factual states. Supply it when several innovations yield the same
+  transition. The default numerically reconstructs a compatible innovation
+  for reconnected particle paths, without sampling among multiple solutions.
+
+Skipped observations perform no weight update. A partially missing matrix
+column is passed to `obs_loglik` for the caller to marginalise over its missing
+components. With informative missingness, model the observation process.
+All-zero particle support raises an error. The local Gaussian fallback is an
+additional approximation, even with many particles.
 
 # Returns
 A `NamedTuple` with fields:
@@ -842,6 +873,7 @@ function abduct_nonlinear_smc(
     init_sampler;
     noise_sampler = nothing,
     transition_logdensity = nothing,
+    abduct_noise = nothing,
     cf_transition = transition,
     n_particles::Int = 300,
     n_draws::Int = 100,
@@ -866,7 +898,7 @@ function abduct_nonlinear_smc(
     d = length(_state_to_vec(particles[1][1]))
     factual_trajs, abducted_noises = _backward_ffbsi(
         particles, weights, ancestors, noises, transition, noise_sampler,
-        transition_logdensity, n_draws, d, rng,
+        transition_logdensity, abduct_noise, n_draws, d, rng,
     )
 
     factual_draws = Array{Float64, 3}(undef, d, n_steps, n_draws)

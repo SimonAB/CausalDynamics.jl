@@ -434,3 +434,24 @@ end
         @test_throws ArgumentError shpitser_pearl_id(g_cyc, Tuple{Int, Int}[], 1, 2)
     end
 end
+
+@testset "Boolean ID agrees with formula construction on all ordered three-node ADMGs" begin
+    pairs = [(1, 2), (1, 3), (2, 3)]
+    for directed in 0:7, latent in 0:7
+        g = SimpleDiGraph(3)
+        bidirected = Tuple{Int,Int}[]
+        for (i, (u, v)) in enumerate(pairs)
+            mask = 1 << (i - 1)
+            iszero(directed & mask) || add_edge!(g, u, v)
+            iszero(latent & mask) || push!(bidirected, (u, v))
+        end
+        for (x, y) in ((1, 3), (2, 3), (3, 1), ([1, 2], 3), (1, [2, 3]))
+            @test is_identifiable(g, bidirected, x, y) ==
+                  identify_formula(g, bidirected, x, y).identifiable
+        end
+    end
+    @test IDProbability([2]) == IDProbability([2], Int[])
+    @test_throws ArgumentError is_identifiable(SimpleDiGraph(2), 1, 1)
+    @test_throws ArgumentError is_identifiable(SimpleDiGraph(2), [(2, 3)], 1, 2)
+    @test_throws ArgumentError is_identifiable(cycle_digraph(3), 1, 3)
+end

@@ -1,17 +1,6 @@
 export ukf_filter_smooth
 
 """
-    _symmetrise(A) -> Matrix{Float64}
-
-Return the exact symmetric part ``\\frac{1}{2}(A + A^{\\top})`` as a dense
-`Matrix{Float64}`.
-"""
-function _symmetrise(A::AbstractMatrix{<:Real})
-    M = Matrix{Float64}(A)
-    return 0.5 .* (M .+ M')
-end
-
-"""
     _safe_cholesky(A; base_jitter=1e-12, max_tries=8) -> (Cholesky, Matrix{Float64})
 
 Compute a Cholesky factorisation of the symmetrised matrix `A`, applying
@@ -24,7 +13,7 @@ function _safe_cholesky(
     base_jitter::Float64 = 1e-12,
     max_tries::Int = 8,
 )
-    S = _symmetrise(A)
+    S = _symmetrize(A)
     F = cholesky(Symmetric(S); check = false)
     issuccess(F) && return F, S
 
@@ -40,25 +29,10 @@ function _safe_cholesky(
     eig = eigen(Symmetric(S))
     floor_val = max(base_jitter * scale, 1e-12)
     vals = max.(eig.values, floor_val)
-    S_psd = _symmetrise(eig.vectors * Diagonal(vals) * eig.vectors')
+    S_psd = _symmetrize(eig.vectors * Diagonal(vals) * eig.vectors')
     F = cholesky(Symmetric(S_psd); check = false)
     issuccess(F) || throw(ArgumentError("covariance matrix could not be regularised to positive definite"))
     return F, S_psd
-end
-
-function _validate_cov_matrix(A, dim::Int, name::AbstractString)
-    M = A isa Real && dim == 1 ? reshape([Float64(A)], 1, 1) :
-        A isa AbstractMatrix{<:Real} ? Matrix{Float64}(A) :
-        throw(ArgumentError("$name must be a real $dim × $dim matrix"))
-    size(M) == (dim, dim) || throw(DimensionMismatch("$name must be $dim × $dim, got $(size(M))"))
-    all(isfinite, M) || throw(ArgumentError("$name must contain finite real values"))
-    scale = max(1.0, maximum(abs, M))
-    maximum(abs, M .- M') <= 1e-8 * scale || throw(ArgumentError("$name must be symmetric"))
-    S = _symmetrise(M)
-    min_eig = minimum(eigvals(Symmetric(S)))
-    min_eig >= -1e-8 * scale || throw(ArgumentError("$name must be positive semidefinite (minimum eigenvalue $min_eig)"))
-    _, S_spd = _safe_cholesky(S)
-    return S_spd
 end
 
 function _coerce_state_vec(val, dim::Int, name::AbstractString)
@@ -125,16 +99,25 @@ end
 
 function _sigma_points(μ::Vector{Float64}, P::Matrix{Float64}, γ::Float64)
     d = length(μ)
-    F, _ = _safe_cholesky(P)
-    L = F.L
+    L = _factor_mvn(P)
     X = Matrix{Float64}(undef, d, 2d + 1)
     X[:, 1] = μ
     for i in 1:d
-        offset = γ * view(L, :, i)
-        X[:, 1 + i] = μ .+ offset
-        X[:, 1 + d + i] = μ .- offset
+        @views X[:, 1 + i] .= μ .+ γ .* L[:, i]
+        @views X[:, 1 + d + i] .= μ .- γ .* L[:, i]
     end
     return X
+end
+
+# Accumulate symmetric deviations from the central point to avoid cancelling
+# large weighted copies of the same state when α is small.
+function _sigma_mean(points::Matrix{Float64}, d::Int, weight::Float64)
+    central = view(points, :, 1)
+    offset = zeros(Float64, size(points, 1))
+    for i in 1:d
+        @views offset .+= (points[:, 1 + i] .- central) .+ (points[:, 1 + d + i] .- central)
+    end
+    return central .+ weight .* offset
 end
 
 """
@@ -173,17 +156,26 @@ A `NamedTuple` with fields:
 - `filtered_cov::Vector{Matrix{Float64}}` (length ``T``, each ``d \\times d``)
 - `smoothed_mean::Matrix{Float64}` (``d \\times T``)
 - `smoothed_cov::Vector{Matrix{Float64}}` (length ``T``, each ``d \\times d``)
-- `loglik::Float64`: marginal Gaussian innovation log-likelihood
+- `loglik::Float64`: approximate log-likelihood from Gaussian innovations
 - `n_steps::Int`: number of time steps ``T``
 - `state_dim::Int`: state dimension ``d``
 - `obs_dim::Int`: observation dimension ``m``
 - `method::Symbol`: `:ukf_urts`
 
+The callbacks follow column numbering. The first measurement calls `h(x, 1)`
+and the first transition calls `f(x, 1)`. When recording baseline as model
+time zero, `h(x, k)` corresponds to time `k - 1` and `f(x, k)` advances to
+time `k`. The output gives marginal Gaussian moments at each time. Covariance
+regularisation can affect results near a singularity.
+
 # References
+- Särkkä, S. (2008). Unscented Rauch–Tung–Striebel Smoother.
+  [doi:10.1109/TAC.2008.919531](https://doi.org/10.1109/TAC.2008.919531).
 - Särkkä, S. (2013). *Bayesian Filtering and Smoothing*. Cambridge University
   Press. Algorithms 5.15 and 9.2.
 - Wan, E. A., & van der Merwe, R. (2000). The unscented Kalman filter for
   nonlinear estimation. *Proceedings of IEEE AS-SPCC*, 153–158.
+  [doi:10.1109/ASSPCC.2000.882463](https://doi.org/10.1109/ASSPCC.2000.882463).
 """
 function ukf_filter_smooth(
     Y,
@@ -206,9 +198,9 @@ function ukf_filter_smooth(
         throw(ArgumentError("R must be an m × m matrix or scalar variance"))
     obs_dim >= 1 || throw(ArgumentError("observation dimension m must be at least 1"))
 
-    P0_mat = _validate_cov_matrix(P0, d, "P0")
-    Q_mat = _validate_cov_matrix(Q, d, "Q")
-    R_mat = _validate_cov_matrix(R, obs_dim, "R")
+    P0_mat = _validate_cov(P0, d, "P0")
+    Q_mat = _validate_cov(Q, d, "Q")
+    R_mat = _validate_cov(R, obs_dim, "R")
     Y_mat = _normalise_observations(Y, obs_dim)
     T = size(Y_mat, 2)
 
@@ -216,15 +208,15 @@ function ukf_filter_smooth(
     isfinite(β) && β >= 0 || throw(ArgumentError("β must be finite and non-negative"))
     isfinite(κ) && (d + κ) > 0 || throw(ArgumentError("d + κ must be positive"))
 
-    λ = α^2 * (d + κ) - d
-    n_plus_λ = d + λ
+    n_plus_λ = α^2 * (d + κ)
+    off_centre_weight = 0.5 / n_plus_λ
+    isfinite(n_plus_λ) && isfinite(off_centre_weight) ||
+        throw(ArgumentError("α and κ yield invalid sigma-point weights"))
     γ = sqrt(n_plus_λ)
 
     n_sig = 2d + 1
-    wm = fill(0.5 / n_plus_λ, n_sig)
-    wc = fill(0.5 / n_plus_λ, n_sig)
-    wm[1] = λ / n_plus_λ
-    wc[1] = λ / n_plus_λ + (1.0 - α^2 + β)
+    wc = fill(off_centre_weight, n_sig)
+    wc[1] = 1.0 - d / n_plus_λ + (1.0 - α^2 + β)
 
     filtered_mean = Matrix{Float64}(undef, d, T)
     filtered_cov = Vector{Matrix{Float64}}(undef, T)
@@ -247,7 +239,7 @@ function ukf_filter_smooth(
             for j in 1:n_sig
                 X_prop[:, j] = _coerce_state_vec(f(X_prev[:, j], t - 1), d, "f")
             end
-            m_pred = X_prop * wm
+            m_pred = _sigma_mean(X_prop, d, off_centre_weight)
             dX_prop = X_prop .- m_pred
             dX_prev = X_prev .- m_prev
             P_pred_raw = (dX_prop .* wc') * dX_prop' .+ Q_mat
@@ -268,7 +260,7 @@ function ukf_filter_smooth(
             for j in 1:n_sig
                 Y_sig[:, j] = _coerce_state_vec(h(X_pred[:, j], t), obs_dim, "h")
             end
-            μ_y = Y_sig * wm
+            μ_y = _sigma_mean(Y_sig, d, off_centre_weight)
             dY = Y_sig .- μ_y
             dX_pred = X_pred .- m_pred
             S_full = (dY .* wc') * dY' .+ R_mat
