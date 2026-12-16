@@ -4,6 +4,8 @@
 CurrentModule = CausalDynamics
 ```
 
+`CausalDynamics.jl` is part of the [CDCS](https://simonab.github.io/cdcs/) suite of Julia packages for causal inference in dynamical and complex systems.
+
 Given a diagram of how variables in a biological or dynamical system influence
 one another, CausalDynamics checks whether a causal effect can be identified
 from observational or experimental data, determines which covariates to adjust
