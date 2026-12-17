@@ -16,7 +16,7 @@ makedocs(
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", nothing) == "true",
         canonical = "https://simonab.github.io/CausalDynamics.jl",
-        assets = String[],
+        assets = ["assets/cdcs.css"],
         example_size_threshold = 16_384,  # embed small HTML widgets; Makie figures use PNG files
     ),
     pages = [

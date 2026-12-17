@@ -4,7 +4,31 @@
 CurrentModule = CausalDynamics
 ```
 
-`CausalDynamics.jl` is part of the [CDCS](https://simonab.github.io/cdcs/) suite of Julia packages for causal inference in dynamical and complex systems.
+```@raw html
+<div class="cdcs-suite-banner">
+  <div class="cdcs-suite-top">
+    <span class="cdcs-suite-kicker">CDCS Suite · Julia General Registry</span>
+    <div class="cdcs-badges">
+      <span class="cdcs-badge cdcs-badge-structural">Structural</span>
+      <span class="cdcs-badge cdcs-badge-dynamical">Dynamical</span>
+    </div>
+  </div>
+  <p><strong>CausalDynamics.jl</strong> is part of the <a href="https://simonab.github.io/cdcs/">CDCS</a> suite of Julia packages for causal inference in dynamical and complex systems. It owns causal graphs, identification certificates, structural equations, and discrete- or continuous-time dynamical counterfactuals.</p>
+  <div class="cdcs-suite-links">
+    <a class="cdcs-suite-portal" href="https://simonab.github.io/cdcs/">CDCS Portal →</a>
+    <a href="https://simonab.github.io/CausalTargeted.jl/dev/">CausalTargeted.jl</a>
+    <a href="https://simonab.github.io/CausalMediation.jl/dev/">CausalMediation.jl</a>
+    <a href="https://simonab.github.io/DAGMakie.jl/dev/">DAGMakie.jl</a>
+    <a href="https://simonab.github.io/CausalWorkbench.jl/dev/">CausalWorkbench.jl</a>
+    <a href="https://simonab.github.io/causal-dynamics-book/">CDCS Book</a>
+  </div>
+</div>
+
+<div class="cdcs-install-box">
+  <div class="cdcs-install-header"><span>Julia REPL · Install</span><span>Julia 1.13+</span></div>
+  <pre><code>using Pkg; Pkg.add("CausalDynamics")</code></pre>
+</div>
+```
 
 Given a diagram of how variables in a biological or dynamical system influence
 one another, CausalDynamics checks whether a causal effect can be identified
@@ -12,15 +36,41 @@ from observational or experimental data, determines which covariates to adjust
 for (and which to exclude), and simulates interventions and counterfactual
 trajectories.
 
-**Deciding which method fits your study?** See
-[Choosing an approach](orientation.md) to match a biological question,
-estimand, and data structure to the right package and API.
+```@raw html
+<div class="cdcs-card-grid">
+  <div class="cdcs-card">
+    <span class="cdcs-card-kicker">Orientation</span>
+    <div class="cdcs-card-title">Choosing an approach</div>
+```
 
-**Running your first causal analysis?** Work through [Parasite load and
-survival](tutorial-adjustment.md), from specifying an intervention to
-interpreting an age-standardised survival contrast. Continue with the
-[adjustment guide](adjustment.md) for the derivation and the
-[identification specification](api/identification.md) for the API contract.
+Match a biological question, estimand, and data structure to the right package and API.
+
+[Choosing an approach →](orientation.md)
+
+```@raw html
+  </div>
+  <div class="cdcs-card">
+    <span class="cdcs-card-kicker">First Analysis</span>
+    <div class="cdcs-card-title">Parasite load and survival</div>
+```
+
+Specify an intervention, certify adjustment, and interpret an age-standardised survival contrast.
+
+[Start the tutorial →](tutorial-adjustment.md)
+
+```@raw html
+  </div>
+  <div class="cdcs-card">
+    <span class="cdcs-card-kicker">Reference</span>
+    <div class="cdcs-card-title">Identification &amp; API</div>
+```
+
+Consult the [adjustment guide](adjustment.md) for derivations and the [identification specification](api/identification.md) for the API contract.
+
+```@raw html
+  </div>
+</div>
+```
 
 CausalDynamics provides causal graph operations and identification for structural
 and discrete-time dynamical models (CDMs). Identification and estimation names
