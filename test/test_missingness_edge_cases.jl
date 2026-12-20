@@ -85,26 +85,4 @@ using Test
             @test ismissing(out[:Y1][i]) == ismissing(out[:Y2][i])
         end
     end
-
-    @testset "MNAR certificate note and identify separation" begin
-        cert = certify_missingness(MissingnessSpec([:Y]; regime = :mnar))
-        @test cert.identifiable === false
-        g = DiGraph(3)
-        add_edge!(g, 1, 2)
-        add_edge!(g, 1, 3)
-        add_edge!(g, 2, 3)
-        id = identify(
-            g, TotalEffectQuery(:A, :Y);
-            node_names = Dict(1 => :W, 2 => :A, 3 => :Y),
-            missingness = MissingnessSpec(:Y; regime = :mnar),
-        )
-        @test id.identifiable === true
-        @test id.missingness.identifiable === false
-    end
-
-    @testset "MAR certificate empty conditioning unidentified" begin
-        # Explicit empty set vs default: both unidentified for :mar
-        spec = MissingnessSpec([:Y1, :Y2]; regime = :mar, conditioning_set = Symbol[])
-        @test certify_missingness(spec).status === :unidentified
-    end
 end

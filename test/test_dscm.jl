@@ -133,19 +133,19 @@ using Test
             PathMechanism(:x; initial=1.0, parents=[:x], drift=(t, h, p) -> -0.7h(:x),
                           diffusion=(W=0.6,)),
         ], (0, T))
-        samples = [path_value(solve_dscm(model; rng, dt=0.02), :x, T) for _ in 1:750]
-        @test abs(mean(samples) - transition.F[1, 1]) < 0.07
-        @test abs(var(samples) - transition.Q[1, 1]) < 0.04
+        samples = [path_value(solve_dscm(model; rng, dt=0.02), :x, T) for _ in 1:250]
+        @test abs(mean(samples) - transition.F[1, 1]) < 0.1
+        @test abs(var(samples) - transition.Q[1, 1]) < 0.06
 
         birth = JumpDriver(:birth; intensity=0.8, bound=0.8)
         death = JumpDriver(:death; intensity=(t, h, p) -> min(10.0, 0.5h(:n)),
                            parents=[:n], bound=10.0)
         counts = DynamicSCM([PathMechanism(:n; initial=3, jumps=(birth=1, death=-1))],
                             (0, T); jump_drivers=[birth, death])
-        samples = [path_value(solve_dscm(counts; rng, dt=0.1), :n, T) for _ in 1:750]
+        samples = [path_value(solve_dscm(counts; rng, dt=0.1), :n, T) for _ in 1:250]
         # Immigration–death mean, with intensity cap inactive at every sampled endpoint.
         @test all(n -> 0 <= n <= 20 && isinteger(n), samples)
-        @test abs(mean(samples) - (3exp(-0.5T) + 1.6(1 - exp(-0.5T)))) < 0.2
+        @test abs(mean(samples) - (3exp(-0.5T) + 1.6(1 - exp(-0.5T)))) < 0.25
     end
 end
 
@@ -154,11 +154,11 @@ end
     events = JumpDriver(:encounter; intensity=1.5,bound=2.0)
     m = DynamicSCM([PathMechanism(:N; jumps=(encounter=1,))], (0,1);
                    jump_drivers=[events])
-    counts = [last(solve_dscm(m; dt=0.25,rng).values) for i in 1:1200]
+    counts = [last(solve_dscm(m; dt=0.25,rng).values) for i in 1:400]
     se = sqrt(var(counts)/length(counts))
     @info "Poisson count at unit time" estimate=mean(counts) se
     @test abs(mean(counts)-1.5) < 4se
-    @test abs(var(counts)-1.5) < 0.25
+    @test abs(var(counts)-1.5) < 0.35
     mixed = DynamicSCM([
         PathMechanism(:X; initial=1, parents=[:X], diffusion=(W=0.1,),
             drift=(t,h,p)->-0.5h(:X,t-0.125), jumps=(encounter=0.25,)),

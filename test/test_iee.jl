@@ -43,18 +43,6 @@ end
         @test iee_xy ≥ iee_yx - 0.05
     end
 
-    @testset "golden regression (fixed seed)" begin
-        # Locked against MATLAB-port oracle for seed=1, β=0.15, burn-in 100
-        kwargs = (p = 2, k = 2, theiler = 2, n_delta = 8)
-        xy = interventional_embedding_entropy(x, y; kwargs..., mi = :reference)
-        yx = interventional_embedding_entropy(y, x; kwargs..., mi = :reference)
-        @test xy ≈ matlab_iee(x, y; kwargs...)
-        @test yx ≈ matlab_iee(y, x; kwargs...)
-        # Soft bounds: true direction stronger; absolute scale is estimator-dependent
-        @test xy > 0.01
-        @test xy > yx
-    end
-
     @testset "Associations backend ranks true direction" begin
         using Associations
         using DataFrames

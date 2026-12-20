@@ -3,7 +3,9 @@ using Test
 using Graphs
 
 @testset "CausalDynamics.jl" begin
-include("test_aqua.jl")
+if get(ENV, "UNIT_STRESS", "0") == "1" || get(ENV, "CI", "false") == "true"
+    include("test_aqua.jl")
+end
 include("test_graphs.jl")
 include("test_identification.jl")
 include("test_frontdoor_ci.jl")

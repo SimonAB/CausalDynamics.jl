@@ -204,4 +204,54 @@ end
             @test p_cluster[:node_pos][] != p[:node_pos][]
         end
     end
+
+    @testset "CausalDynamicsDAGMakieExt plotting & temporal glyphs" begin
+        @test has_dagmakie()
+        g = DiGraph(3)
+        add_edge!(g, 1, 2)  # Z → X
+        add_edge!(g, 1, 3)  # Z → Y
+        add_edge!(g, 2, 3)  # X → Y
+        labels = ["Z", "X", "Y"]
+
+        fig = plot_causal_graph(g; node_labels = labels, highlight_nodes = Set([1]))
+        @test fig isa Figure
+        fig2 = plot_with_adjustment_set(g, 2, 3, [1]; node_labels = labels)
+        @test fig2 isa Figure
+        fig3 = plot_backdoor_paths(g, 2, 3; node_labels = labels)
+        @test fig3 isa Figure
+
+        spec = TemporalDAGSpec([:x, :y], [(:x, :y, 1)])
+        u = unroll_temporal_dag(spec, 3)
+        fig_t, _ax_t, _p_t = DAGMakie.dagplot_temporal(u; figure_size = (500, 280))
+        @test fig_t isa Figure
+
+        mixed_spec = TemporalDAGSpec(
+            nodes = [
+                TemporalNodeSpec(:diagnosis),
+                TemporalNodeSpec(:pasture; temporal_support = FromOnsetSupport(1)),
+                TemporalNodeSpec(:weight),
+            ],
+            edges = [(:diagnosis, :pasture, 0), (:pasture, :weight, 0)],
+        )
+        mixed_u = unroll_temporal_dag(mixed_spec, 1)
+        _fig_mixed, _ax_mixed, p_mixed = DAGMakie.dagplot_temporal(mixed_u)
+        # From-onset support reuses one node; glyph follows value_representation
+        # (default :unspecified → circle), never endurance.
+        @test p_mixed[:node_marker][][single_node(mixed_u, :pasture)] == :circle
+
+        representation_spec = TemporalDAGSpec(
+            nodes = [
+                TemporalNodeSpec(
+                    :burden_summary;
+                    temporal_support = PointwiseSupport(),
+                    value_representation = :interval_summary,
+                ),
+            ],
+        )
+        representation_u = unroll_temporal_dag(representation_spec, 0)
+        _fig_representation, _ax_representation, p_representation =
+            DAGMakie.dagplot_temporal(representation_u)
+        @test p_representation[:node_marker][][1] ==
+              DAGMakie.interval_summary_node_marker()
+    end
 end

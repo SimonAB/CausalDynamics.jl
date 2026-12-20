@@ -209,16 +209,8 @@ using Test
     end
     
     @testset "Edge Cases" begin
-        # Empty graph - d_separated may error or return true for non-existent nodes
         g_empty = DiGraph(0)
-        result_empty = try
-            d_separated(g_empty, 1, 2, [])
-            :no_error
-        catch e
-            typeof(e)
-        end
-        # Either handles gracefully or errors
-        @test result_empty isa Union{Type, Symbol}
+        @test_throws BoundsError d_separated(g_empty, 1, 2, [])
         
         # Single node
         g_single = DiGraph(1)

@@ -115,16 +115,9 @@ using DataFrames
     end
     
     @testset "Edge cases for TMLE integration" begin
-        # Test with empty graph
+        # Empty graph fails node index validation
         g_empty = DiGraph(0)
-        result = try
-            prepare_for_tmle(g_empty, 1, 2)
-            :no_error
-        catch e
-            :error
-        end
-        # Should handle gracefully or error
-        @test result in [:error, :no_error]
+        @test_throws ArgumentError prepare_for_tmle(g_empty, 1, 2)
         
         # Test with same node (X == Y)
         g_same = DiGraph(2)
@@ -151,27 +144,14 @@ using DataFrames
         add_edge!(g, 1, 3)
         add_edge!(g, 2, 3)
         
-        # Test with incomplete node_names (missing some nodes)
+        # Incomplete node_names leaves unmapped outcome as Int, causing mixed-type TotalEffectQuery MethodError
         partial_names = Dict(1 => :Z, 2 => :X)  # Missing Y
-        result = try
-            prepare_for_tmle(g, 2, 3; node_names=partial_names)
-            :no_error
-        catch e
-            :error
-        end
-        # Should handle gracefully or error
-        @test result in [:error, :no_error]
-        
-        # Test with wrong node_names type (strings instead of symbols)
-        # Function should handle this gracefully or convert
-        wrong_names = Dict(1 => "Z", 2 => "X", 3 => "Y")  # Strings instead of symbols
-        result_wrong = try
-            confounders, _ = prepare_for_tmle(g, 2, 3; node_names=wrong_names)
-            :no_error
-        catch e
-            :error
-        end
-        # Should handle gracefully or error (depending on implementation)
-        @test result_wrong in [:error, :no_error]
+        @test_throws MethodError prepare_for_tmle(g, 2, 3; node_names=partial_names)
+
+        # String node_names values are normalised to Symbols
+        wrong_names = Dict(1 => "Z", 2 => "X", 3 => "Y")
+        confounders_str, identifiable_str = prepare_for_tmle(g, 2, 3; node_names=wrong_names)
+        @test confounders_str == [:Z]
+        @test identifiable_str === true
     end
 end
