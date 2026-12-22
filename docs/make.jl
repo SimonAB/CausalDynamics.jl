@@ -22,6 +22,7 @@ makedocs(
     pages = [
         "Home" => "index.md",
         "Choosing an approach" => "orientation.md",
+        "Variance in causal estimates" => "variance.md",
         "Getting Started" => "getting-started.md",
         "Tutorials" => [
             "Parasite load and survival" => "tutorial-adjustment.md",
