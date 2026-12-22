@@ -87,4 +87,78 @@ using Test, CausalDynamics, LinearAlgebra, Statistics
     burden = contrast_uncertainty(tr,(t0=0.5,t1=1.,t2=0.5))
     @test only(joint_covariance(burden)) ≈ var(paths*[0.5,1.,0.5])
     @test !isapprox(only(joint_covariance(burden)),dot(diag(cov(paths)),[0.25,1.,0.25]))
+
+    # Correlation-scaled PSD validation: extreme scale without underflow & indefinite bypass
+    extreme = joint_uncertainty(labels, μ; sampling..., covariance=[1e-200 0.0; 0.0 1e200])
+    @test joint_covariance(extreme) == [1e-200 0.0; 0.0 1e200]
+    semi_zero = joint_uncertainty(labels, μ; sampling..., covariance=[1e-200 0.0; 0.0 0.0])
+    @test joint_covariance(semi_zero) == [1e-200 0.0; 0.0 0.0]
+    @test_throws ArgumentError joint_uncertainty(labels, μ; sampling..., covariance=[0.0 1e-200; 1e-200 1.0])
+    @test_throws ArgumentError joint_uncertainty(labels, μ; sampling..., covariance=[1e-2 2e5; 2e5 1e12])
+    @test_throws ArgumentError joint_uncertainty(labels, μ; sampling..., covariance=[1e-200 2.0; 2.0 1e200])
+
+    # Nullspace / rank-deficient contrasts on dense covariance (rank-1 and rank-2)
+    v1 = [0.3, 0.7]
+    C1 = (v1 * v1') ./ 3.0
+    u1 = joint_uncertainty([:a, :b], v1; sampling..., covariance=C1)
+    c1 = propagate_uncertainty(x -> 0.7 * x[1] - 0.3 * x[2], u1;
+        labels=[:null], method=:linear, jacobian=[0.7 -0.3])
+    @test only(joint_covariance(c1)) == 0.0
+    nde = [0.3, 0.7, 1.1, 1.9]
+    nie = [0.1, 0.2, 0.5, 0.8]
+    med = hcat(nde, nie, nde .+ nie)
+    u2 = joint_uncertainty([:nde, :nie, :te], vec(mean(med; dims=1));
+        sampling..., source=:influence, rows=med, ids, retain=false)
+    c2 = contrast_uncertainty(u2, (nde=1.0, nie=1.0, te=-1.0))
+    @test only(joint_covariance(c2)) == 0.0
+    p2 = propagate_uncertainty(x -> [x[1] + x[2] - x[3], x[1]], u2;
+        labels=[:null, :nde], method=:linear, jacobian=[1.0 1.0 -1.0; 1.0 0.0 0.0])
+    @test joint_covariance(p2)[1, 1] >= 0.0
+    @test isapprox(joint_covariance(p2)[1, 1], 0.0; atol=1e-14)
+    @test joint_covariance(p2)[2, 2] ≈ joint_covariance(u2)[1, 1]
+
+    # method=:linear on :analytic and retain=false, plus custom estimate consistency
+    lin_a = propagate_uncertainty(x -> 2x[1] - x[2], A;
+        labels=[:lin], method=:linear, jacobian=[2.0 -1.0])
+    del_a = propagate_uncertainty(x -> 2x[1] - x[2], A;
+        labels=[:lin], method=:delta, jacobian=[2.0 -1.0])
+    @test lin_a.estimate == del_a.estimate
+    @test joint_covariance(lin_a) ≈ joint_covariance(del_a)
+    @test_throws ArgumentError propagate_uncertainty(x -> 2x[1] - x[2], A; labels=[:lin], method=:linear)
+    u_nr = joint_uncertainty(labels, μ; sampling..., source=:draws, rows=X ./ sqrt(n), ids, retain=false)
+    lin_nr = propagate_uncertainty(x -> 2x[1] - x[2], u_nr;
+        labels=[:lin], method=:linear, jacobian=[2.0 -1.0], point=[42.0])
+    @test lin_nr.estimate == [42.0]
+    @test joint_covariance(lin_nr) ≈ joint_covariance(del_a)
+    custom_est = [10.0, 25.0]
+    u_ret = joint_uncertainty(labels, custom_est; sampling..., source=:draws, rows=X, ids, retain=true)
+    u_noret = joint_uncertainty(labels, custom_est; sampling..., source=:draws, rows=X, ids, retain=false)
+    @test contrast_uncertainty(u_ret, weights).estimate == [15.0]
+    @test contrast_uncertainty(u_noret, weights).estimate == [15.0]
+
+    # Hardened input normalisation
+    @test_throws ArgumentError propagate_uncertainty(sum, A; labels=[:s], jacobian=[1.0, 1.0])
+    @test_throws ArgumentError propagate_uncertainty(sum, A; labels=[:s], jacobian=1.0)
+    @test_throws ArgumentError propagate_uncertainty(sum, A; labels=[:s], jacobian=x -> [1.0, 1.0])
+    s1 = joint_uncertainty([:only], 2.5; sampling..., covariance=ones(1, 1))
+    @test s1.estimate == [2.5]
+    @test_throws DimensionMismatch joint_uncertainty(labels, 2.5; sampling...)
+    @test_throws ArgumentError joint_uncertainty([:only], true; sampling...)
+    @test_throws ArgumentError joint_uncertainty(labels, "bad"; sampling...)
+    nt_u = joint_uncertainty(labels, (policy=3.0, baseline=1.0); sampling..., covariance=cov(X)/n)
+    @test nt_u.estimate == [1.0, 3.0]
+    @test_throws ArgumentError joint_uncertainty(labels, (policy=3.0, other=1.0); sampling...)
+
+    # Overflow-safe centering on constant 1e308 rows
+    big_rows = fill(1e308, 4, 2)
+    u_big_draws = joint_uncertainty(labels, nothing; posterior..., rows=big_rows, ids)
+    @test u_big_draws.estimate == [1e308, 1e308]
+    @test Matrix(joint_covariance(u_big_draws)) == zeros(2, 2)
+    u_big_inf = joint_uncertainty(labels, [1e308, 1e308]; sampling..., source=:influence, rows=big_rows, ids)
+    @test joint_covariance(u_big_inf) == zeros(2, 2)
+
+    # Order-independent context matching when joining columns
+    reordered_ctx = (pairing=:panel23, conditioning=:baseline, unit=:subject, population=:cohort)
+    u_reordered = joint_uncertainty(column(1), column(2; context=reordered_ctx))
+    @test joint_covariance(u_reordered) ≈ cov(X)
 end

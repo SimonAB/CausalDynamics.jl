@@ -203,11 +203,25 @@ parameter variance or missing cross-covariance is inferred from a label.
 A matrix of row IDs checks alignment across columns. To join separately
 recorded results, retain their rows and use the same explicit pairing identifier
 only when the design establishes correspondence. Reuse of an integer seed or
-a set of row numbers alone cannot establish this. Without retained rows,
-linear contrasts still use the joint covariance. Missing covariance yields
-`:unknown_covariance`. Pass the source estimator's refusal as `status`
-when it has withheld inference. For dependent chains or weighted samples,
-use a method-specific Monte Carlo diagnostic. Do not set `iid=true`.
+a set of row numbers alone cannot establish this.
+
+`propagate_uncertainty` supports three propagation methods:
+
+- `:delta` uses a supplied `jacobian` matrix or callable at `u.estimate` to form
+  ``J\Sigma J^\top`` (or linearised influence rows when retained).
+- `:monte_carlo` transforms retained `:draws` or `:bootstrap` rows directly
+  through `f` (using the transformed draw mean for `:draws` and `f(u.estimate)`
+  for `:bootstrap`).
+- `:linear` transforms retained `:draws` or `:bootstrap` rows directly when
+  available, and falls back to linear propagation via `jacobian` when `u` has
+  `:analytic` covariance, `retain=false`, or `:influence` rows. Supply `point`
+  to override the propagated point estimate explicitly.
+
+Without retained rows, linear contrasts still use the joint covariance.
+Missing covariance yields `:unknown_covariance`. Pass the source estimator's
+refusal as `status` when it has withheld inference. For dependent chains or
+weighted samples, use a method-specific Monte Carlo diagnostic. Do not set
+`iid=true`.
 
 ## Joint variance API
 

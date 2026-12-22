@@ -28,6 +28,85 @@ function _joint_values(x, what)
     return y
 end
 
+function _normalise_estimate(estimate, names::Vector{Symbol})
+    raw = if estimate isa NamedTuple
+        Set(keys(estimate)) == Set(names) ||
+            throw(ArgumentError("estimate keys must match coordinate labels"))
+        [estimate[k] for k in names]
+    elseif estimate isa Real
+        [estimate]
+    elseif estimate isa AbstractVector || estimate isa Tuple
+        collect(estimate)
+    else
+        throw(ArgumentError("estimate must be a vector, tuple, named tuple, or scalar"))
+    end
+    μ = _joint_values(raw, "estimate")
+    length(μ) == length(names) || throw(DimensionMismatch("one estimate per coordinate required"))
+    return μ
+end
+
+function _validate_joint_covariance(covariance, p::Int)
+    covariance isa AbstractArray || throw(ArgumentError("covariance must be a matrix"))
+    covariance isa AbstractMatrix && size(covariance) == (p, p) ||
+        throw(DimensionMismatch("covariance must be $p by $p"))
+    raw = Matrix{Float64}(_joint_values(covariance, "covariance"))
+    for j in 1:p, i in (j + 1):p
+        scale_ij = max(abs(raw[i, j]), abs(raw[j, i]),
+                       sqrt(abs(raw[i, i])) * sqrt(abs(raw[j, j])))
+        abs(raw[i, j] - raw[j, i]) <= 1e-12 * scale_ij ||
+            throw(ArgumentError("covariance must be symmetric"))
+    end
+    A = 0.5 .* raw .+ 0.5 .* raw'
+    for i in 1:p
+        A[i, i] = raw[i, i]
+    end
+    all(isfinite, A) || throw(ArgumentError("covariance exceeds the representable range"))
+    all(>=(0.0), diag(A)) || throw(ArgumentError("negative marginal variance"))
+    d = sqrt.(diag(A))
+    for i in 1:p
+        if d[i] == 0.0 && !all(iszero, view(A, i, :))
+            throw(ArgumentError("covariance must be positive semidefinite"))
+        end
+    end
+    pos = findall(>(0.0), d)
+    if !isempty(pos)
+        R = (A[pos, pos] ./ d[pos]) ./ d[pos]'
+        all(isfinite, R) || throw(ArgumentError("covariance must be positive semidefinite"))
+        R = 0.5 .* R .+ 0.5 .* R'
+        minimum(eigvals(Symmetric(R))) >= -1e-10 ||
+            throw(ArgumentError("covariance must be positive semidefinite"))
+    end
+    return A
+end
+
+function _clamp_psd_roundoff(Σ::AbstractMatrix{Float64}, tol::Float64)
+    S = 0.5 .* Matrix{Float64}(Σ) .+ 0.5 .* Matrix{Float64}(Σ)'
+    for i in axes(Σ, 1)
+        S[i, i] = Float64(Σ[i, i])
+    end
+    all(isfinite, S) || throw(ArgumentError("propagated covariance exceeds the representable range"))
+    if size(S, 1) == 1
+        if S[1, 1] < 0.0 && abs(S[1, 1]) <= tol
+            S[1, 1] = 0.0
+        end
+        return S
+    end
+    E = eigen(Symmetric(S))
+    if (any(<(0.0), E.values) || any(<(0.0), diag(S))) && minimum(E.values) >= -tol
+        B = E.vectors * Diagonal(sqrt.(max.(E.values, 0.0)))
+        S = B * B'
+        S = 0.5 .* S .+ 0.5 .* S'
+        for i in axes(S, 1)
+            if S[i, i] <= 0.0 && abs(S[i, i]) <= tol
+                S[i, i] = 0.0
+                S[i, :] .= 0.0
+                S[:, i] .= 0.0
+            end
+        end
+    end
+    return S
+end
+
 """
     joint_uncertainty(labels, estimate; kind, context, covariance=nothing, rows=nothing,
                       ids=nothing, source=:analytic, retain=false, iid=false,
@@ -65,10 +144,14 @@ function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
     if isnothing(estimate)
         source === :draws && rows isa AbstractMatrix && n >= 2 ||
             throw(ArgumentError("point estimate required"))
-        estimate = vec(mean(_joint_values(rows, "draws"); dims=1))
+        X0 = Matrix(_joint_values(rows, "draws"))
+        shift0 = X0[1:1, :]
+        Y0 = X0 .- shift0
+        mY0 = mean(Y0; dims=1)
+        all(isfinite, mY0) || throw(ArgumentError("draws exceed the representable range"))
+        estimate = vec(shift0 .+ mY0)
     end
-    μ = vec(_joint_values(collect(estimate), "estimate"))
-    length(μ) == p || throw(DimensionMismatch("one estimate per coordinate required"))
+    μ = _normalise_estimate(estimate, names)
     if status !== :available
         return JointUncertainty(names, μ, nothing, nothing, nothing, meta, status)
     end
@@ -76,11 +159,7 @@ function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
         isnothing(rows) && isnothing(ids) || throw(ArgumentError("unexpected analytic rows"))
         isnothing(covariance) && return JointUncertainty(names, μ, nothing, nothing,
                                                         nothing, meta, :unknown_covariance)
-        A = _joint_values(covariance, "covariance")
-        size(A) == (p, p) || throw(DimensionMismatch("covariance must be $p by $p"))
-        scale = maximum(abs, A)
-        Σ = iszero(scale) ? zeros(p, p) : scale .* _validate_cov(A ./ scale, p, "covariance")
-        all(>=(0), diag(Σ)) || throw(ArgumentError("negative marginal variance"))
+        Σ = _validate_joint_covariance(covariance, p)
         return JointUncertainty(names, μ, Σ, nothing, nothing, meta, status)
     end
     isnothing(covariance) || throw(ArgumentError("supply only one covariance source"))
@@ -96,8 +175,11 @@ function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
         all(id -> !ismissing(id) && !isnothing(id), ids) ||
         throw(ArgumentError("unique aligned row IDs required"))
     X = Matrix(_joint_values(rows, "rows"))
+    shift = X[1:1, :]
+    Y = X .- shift
+    centered = Y .- mean(Y; dims=1)
     scale = source === :influence ? sqrt(n * (n - 1.0)) : sqrt(n - 1.0)
-    F = (X .- mean(X; dims=1)) ./ scale
+    F = centered ./ scale
     all(col -> isfinite(sum(abs2, col)), eachcol(F)) || throw(ArgumentError("variance overflow"))
     Σ = retain ? _GramCov(F) : F' * F
     return JointUncertainty(names, μ, Σ, retain ? X : nothing, collect(ids), meta, status)
@@ -120,54 +202,79 @@ function contrast_uncertainty(u::JointUncertainty, weights::NamedTuple; label::S
     Set(keys(weights)) == Set(u.labels) || throw(ArgumentError("weights must name every coordinate"))
     a = _joint_values([weights[k] for k in u.labels], "weights")
     return propagate_uncertainty(x -> dot(a, x), u; labels=[label],
-        method=isnothing(u.rows) ? :delta : :linear, jacobian=permutedims(a))
+        method=isnothing(u.rows) ? :delta : :linear, jacobian=permutedims(a),
+        point=[dot(a, u.estimate)])
 end
 
 _joint_output(x::Real) = [x]
 _joint_output(x::AbstractVector) = collect(x)
+_joint_output(x::Tuple) = collect(x)
+_joint_output(x::NamedTuple) = x
+_joint_output(x) = throw(ArgumentError("propagated output must be a real scalar or vector"))
 
 """
-    propagate_uncertainty(f, u; labels, method=:delta, jacobian=nothing)
+    propagate_uncertainty(f, u; labels, method=:delta, jacobian=nothing, point=nothing)
 
 Apply a vector-to-scalar or vector-to-vector map. For `:delta`, supply a
 Jacobian matrix evaluated at the estimate, or a callable returning one.
 Use `:monte_carlo` for retained joint draws or paired bootstrap replicates.
-The bootstrap point is the transformed original fit. The draw-based point is
-the mean of transformed draws. Influence rows always require a Jacobian.
+Use `:linear` for linear maps: when retained `:draws` or `:bootstrap` rows are
+available it transforms the rows directly; when `u` has `:analytic` covariance,
+`retain=false`, or `:influence` rows it propagates via `jacobian` (``J C J^\\top``).
+When `point` is `nothing`, the bootstrap and Jacobian point is `f(u.estimate)`
+and the draw-based point is the mean of transformed draws; supply `point` to
+override this explicitly. Influence rows always require a Jacobian.
 """
-function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:delta, jacobian=nothing)
+function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:delta,
+                               jacobian=nothing, point=nothing)
     m = u.metadata
     method in (:delta, :monte_carlo, :linear) || throw(ArgumentError("unsupported propagation"))
     diagnostics = (; parent=m.diagnostics, source=m.source, method)
     params = (; kind=m.kind, context=m.context, diagnostics)
     if u.status !== :available
-        return joint_uncertainty(labels, _joint_output(f(u.estimate)); params..., status=u.status)
+        est = isnothing(point) ? _joint_output(f(u.estimate)) : _joint_output(point)
+        return joint_uncertainty(labels, est; params..., status=u.status)
     end
-    if method === :monte_carlo || (method === :linear && m.source !== :influence)
+    if method === :monte_carlo ||
+            (method === :linear && !isnothing(u.rows) && m.source in (:draws, :bootstrap))
         !isnothing(u.rows) && m.source in (:draws, :bootstrap) ||
             throw(ArgumentError("retained draws or paired bootstrap replicates required"))
         X = stack(x -> _joint_output(f(x)), eachrow(u.rows); dims=1)
-        point = m.source === :draws ? nothing : _joint_output(f(u.estimate))
-        return joint_uncertainty(labels, point; params..., source=m.source,
+        est = if !isnothing(point)
+            _joint_output(point)
+        elseif m.source === :draws
+            nothing
+        else
+            _joint_output(f(u.estimate))
+        end
+        return joint_uncertainty(labels, est; params..., source=m.source,
             rows=X, ids=u.ids, iid=m.iid, retain=true)
     end
     isnothing(jacobian) && throw(ArgumentError("Jacobian required"))
-    J = jacobian isa AbstractMatrix ? jacobian : jacobian(u.estimate)
-    size(J) == (length(labels), length(u.labels)) || throw(DimensionMismatch("Jacobian size"))
-    J = _joint_values(J, "Jacobian")
-    point = _joint_output(f(u.estimate))
+    J_raw = if jacobian isa AbstractMatrix
+        jacobian
+    elseif applicable(jacobian, u.estimate)
+        jacobian(u.estimate)
+    else
+        throw(ArgumentError("Jacobian must be a matrix or callable"))
+    end
+    J_raw isa AbstractMatrix || throw(ArgumentError("Jacobian must be a matrix"))
+    size(J_raw) == (length(labels), length(u.labels)) || throw(DimensionMismatch("Jacobian size"))
+    J = _joint_values(J_raw, "Jacobian")
+    est = isnothing(point) ? _joint_output(f(u.estimate)) : _joint_output(point)
     if m.source === :influence && !isnothing(u.rows)
-        return joint_uncertainty(labels, point; params..., source=:influence,
+        return joint_uncertainty(labels, est; params..., source=:influence,
             rows=u.rows * J', ids=u.ids, retain=true)
     end
     C = u.covariance
-    Σ = if C isa _GramCov
+    Σ, tol = if C isa _GramCov
         G = C.factor * J'
-        G' * G
+        G' * G, 1e-12 * max(opnorm(G, Inf) * opnorm(G, 1), 1.0)
     else
-        J * C * J'
+        J * C * J', 1e-12 * max(opnorm(Matrix(C), 1), 1.0) * max(opnorm(J, 1)^2, 1.0)
     end
-    return joint_uncertainty(labels, point; params..., covariance=Σ)
+    Σ = _clamp_psd_roundoff(Σ, tol)
+    return joint_uncertainty(labels, est; params..., covariance=Σ)
 end
 
 """
@@ -184,9 +291,10 @@ function joint_uncertainty(first::JointUncertainty, second::JointUncertainty,
     m = first.metadata
     pairing = get(m.context, :pairing, nothing)
     isnothing(pairing) || ismissing(pairing) ? throw(ArgumentError("unknown pairing")) : nothing
+    m_context = Dict(pairs(m.context))
     all(parts) do v
         v.status === :available && !isnothing(v.rows) && isequal(v.ids, first.ids) &&
-            isequal(v.metadata.context, m.context) && v.metadata.kind === m.kind &&
+            isequal(Dict(pairs(v.metadata.context)), m_context) && v.metadata.kind === m.kind &&
             v.metadata.iid == m.iid && v.metadata.source === m.source
     end || throw(ArgumentError("incompatible analyses, unavailable rows or unaligned IDs"))
     return joint_uncertainty(vcat(map(v -> v.labels, parts)...),
