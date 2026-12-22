@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-22
+
 ### Added
 
 - Joint covariance and labelled contrasts for analytical results, paired bootstrap replicates, unscaled influence contributions and equal-weight draws. The variance guide distinguishes sampling, posterior, predictive and Monte Carlo variation.
