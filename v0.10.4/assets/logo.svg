@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="CDCS logo: three Julia-coloured causal DAG nodes with dynamical feedback arc">
+  <g opacity="0.62">
+  <path d="M 78.35 49.53 C 38.00 38.00, 24.00 116.00, 35.21 129.98" fill="none" stroke="#0E7490" stroke-width="5.0" stroke-linecap="round" stroke-dasharray="8 8"/>
+  <path d="M 87.00 52.00 L 72.15 54.83 L 77.38 49.25 L 75.89 41.75 Z" fill="#0E7490"/>
+  <path d="M 40.84 137.00 L 27.09 130.72 L 34.59 129.20 L 37.70 122.21 Z" fill="#0E7490"/>
+</g>
+  <path d="M 199.16 137.00 C 216.00 116.00, 202.00 38.00, 162.13 49.39" fill="none" stroke="#0E7490" stroke-width="5.8" stroke-linecap="round"/>
+  <path d="M 153.00 52.00 L 164.96 41.09 L 163.29 49.06 L 168.92 54.94 Z" fill="#0E7490"/>
+  <line x1="103.25" y1="91.01" x2="85.09" y2="122.46" stroke="#1E293B" stroke-width="6.2" stroke-linecap="round"/>
+<path d="M 79.59 131.99 L 80.49 114.03 L 85.49 121.77 L 94.69 122.23 Z" fill="#1E293B"/>
+  <line x1="136.75" y1="91.01" x2="154.91" y2="122.46" stroke="#1E293B" stroke-width="6.2" stroke-linecap="round"/>
+<path d="M 160.41 131.99 L 145.31 122.23 L 154.51 121.77 L 159.51 114.03 Z" fill="#1E293B"/>
+  <line x1="96.34" y1="161.00" x2="132.66" y2="161.00" stroke="#1E293B" stroke-width="6.2" stroke-linecap="round"/>
+<path d="M 143.66 161.00 L 127.66 169.20 L 131.86 161.00 L 127.66 152.80 Z" fill="#1E293B"/>
+  <circle cx="120.00" cy="62.00" r="24.50" fill="#60AD51" stroke="#389826" stroke-width="5.5"/>
+  <circle cx="113.50" cy="55.50" r="6.62" fill="white" opacity="0.22"/>
+  <circle cx="62.84" cy="161.00" r="24.50" fill="#D5635C" stroke="#CB3C33" stroke-width="5.5"/>
+  <circle cx="56.34" cy="154.50" r="6.62" fill="white" opacity="0.22"/>
+  <circle cx="177.16" cy="161.00" r="24.50" fill="#AA79C1" stroke="#9558B2" stroke-width="5.5"/>
+  <circle cx="170.66" cy="154.50" r="6.62" fill="white" opacity="0.22"/>
+</svg>
