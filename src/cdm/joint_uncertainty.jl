@@ -604,6 +604,8 @@ end
 UncertaintyCache() = UncertaintyCache(Dict{String, Any}(), Dict{String, Set{Symbol}}(),
     Dict{Symbol, Set{Symbol}}(), 0, 0)
 
+"""Retrieve cached result for `key` from `cache`, or compute, store, and register
+any `(parent => child)` dependency edges for transitive invalidation."""
 function cache_get!(compute::Function, cache::UncertaintyCache, key::AbstractString;
         tags::AbstractVector{Symbol} = Symbol[],
         dependencies::AbstractVector{Pair{Symbol, Symbol}} = Pair{Symbol, Symbol}[])

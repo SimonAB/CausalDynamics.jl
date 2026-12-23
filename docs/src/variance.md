@@ -205,23 +205,106 @@ recorded results, retain their rows and use the same explicit pairing identifier
 only when the design establishes correspondence. Reuse of an integer seed or
 a set of row numbers alone cannot establish this.
 
-`propagate_uncertainty` supports three propagation methods:
+`propagate_uncertainty` supports six propagation modes covering linear,
+curvature-corrected, quadrature, and simulation propagation:
 
 - `:delta` uses a supplied `jacobian` matrix or callable at `u.estimate` to form
   ``J\Sigma J^\top`` (or linearised influence rows when retained).
-- `:monte_carlo` transforms retained `:draws` or `:bootstrap` rows directly
-  through `f` (using the transformed draw mean for `:draws` and `f(u.estimate)`
-  for `:bootstrap`).
+- `:second_order` adds Gaussian second-order Taylor curvature corrections using
+  both `jacobian` and `hessian` (either a matrix for scalar outputs, a vector of
+  ``p\times p`` matrices for vector outputs, or a callable at `u.estimate`):
+  ``\mu_i = f_i(u.\mathrm{estimate}) + \tfrac{1}{2}\operatorname{tr}(H_i\Sigma)``
+  and
+  ``\Sigma_{ij} = J_i\Sigma J_j^\top + \tfrac{1}{2}\operatorname{tr}(H_i\Sigma H_j\Sigma)``.
+- `:unscented` propagates ``2p+1`` deterministic sigma points around Gaussian
+  ``(u.\mathrm{estimate}, u.\mathrm{covariance})`` via the scaled unscented
+  transform with tuning parameters `alpha=1.0`, `beta=2.0`, and `kappa=0.0`
+  (Julier & Uhlmann 1997; Wan & van der Merwe 2000).
+- `:quadrature` evaluates tensor-product probabilist's Gauss–Hermite quadrature
+  on Gaussian ``(u.\mathrm{estimate}, u.\mathrm{covariance})`` using nodes and
+  weights from the Golub–Welsch eigendecomposition (Golub & Welsch 1969;
+  default `order=9`, `max_dim=4`).
 - `:linear` transforms retained `:draws` or `:bootstrap` rows directly when
   available, and falls back to linear propagation via `jacobian` when `u` has
   `:analytic` covariance, `retain=false`, or `:influence` rows. Supply `point`
   to override the propagated point estimate explicitly.
+- `:monte_carlo` either transforms retained `:draws` or `:bootstrap` rows
+  directly through `f` (using the transformed draw mean for `:draws` and
+  `f(u.estimate)` for `:bootstrap`), or, when `relative_mcse` is supplied,
+  runs an explicit budgeted Monte Carlo simulation. Budgeted propagation draws
+  batches of size `batch_size` (starting at `min_draws`, capped at `max_draws`)
+  from a supplied `sampler(rng, n_batch)` or Cholesky-factored Gaussian draws
+  around ``(u.\mathrm{estimate}, u.\mathrm{covariance})`` until every output
+  coordinate satisfies
+  ``\mathrm{MCSE}_j \le \max(\text{relative\_mcse}\cdot\mathrm{sd}_j,\ \text{abs\_tol})``
+  or the draw budget is reached. The resulting `diagnostics` record
+  `stopping_criterion_met`, `budget_exhausted`, `n_draws`, `achieved_mcse`,
+  `achieved_relative_mcse`, `relative_mcse_target`, `abs_tol`, and
+  `max_draws`.
+
+### Method selection and limitations
+
+Each propagation rule carries explicit validity boundaries:
+
+- **Smoothness and Gaussianity breakdown:** `:delta`, `:second_order`,
+  `:unscented`, and `:quadrature` assume smooth maps and approximate Gaussian
+  input uncertainty. Derivative and moment expansions fail on discontinuities,
+  threshold indicators, path maxima, piecewise kinks, and event times (where
+  never-reached events must be represented explicitly rather than coerced into
+  differentiable scalars). Even for smooth maps, extreme skewness or curvature
+  can leave higher-order cumulants uncaptured by `:second_order` and can induce
+  substantial bias under default `:unscented` sigma-point scaling. Use retained
+  draws or budgeted `:monte_carlo` for non-smooth or strongly nonlinear maps.
+- **Dimension guard on tensor-product quadrature:** `:quadrature` requires
+  ``\mathrm{order}^p`` function evaluations and enforces `p <= max_dim`
+  (default `max_dim=4`, throwing an `ArgumentError` above that limit) to guard
+  against exponential growth in dimension.
+- **Simulation budgets and variance reduction:** budgeted `:monte_carlo` halts
+  at `max_draws` and records `stopping_criterion_met=false` alongside
+  `budget_exhausted=true` rather than hiding precision shortfalls. When no
+  custom `sampler` is supplied, budgeted draws sample from the Gaussian law
+  ``\mathcal{N}(u.\mathrm{estimate}, u.\mathrm{covariance})``. For expensive
+  dynamical or mechanistic models, pairing, control variates, and multifidelity
+  coupling can reduce variance at matched computational cost (Peherstorfer,
+  Willcox & Gunzburger 2018); note that variance-reduction schemes calibrated
+  for means must not be reused unadjusted for variances, cross-covariances, or
+  tail probabilities.
 
 Without retained rows, linear contrasts still use the joint covariance.
 Missing covariance yields `:unknown_covariance`. Pass the source estimator's
 refusal as `status` when it has withheld inference. For dependent chains or
 weighted samples, use a method-specific Monte Carlo diagnostic. Do not set
 `iid=true`.
+
+## Content-addressed uncertainty cache
+
+Repeated covariance factorisations, posterior draws, and lazy trajectory
+operators can be memoised and invalidated along declared dependency edges:
+
+- `uncertainty_cache_key(; data_hash, mechanism, estimand, intervention, conditioning, config, seed, package_version)`
+  computes a deterministic SHA-256 hex digest covering the data, model,
+  estimand, intervention, conditioning set, configuration, randomisation seed,
+  and package version.
+- `UncertaintyCache()` stores cached values together with entry tags, directed
+  dependency pairs (`parent => child`), and `hits` / `misses` counters.
+- `cache_get!(compute, cache, key; tags=Symbol[], dependencies=Pair{Symbol, Symbol}[])`
+  returns a cached result on hit or evaluates `compute()`, stores the result,
+  and registers `tags` and `dependencies`.
+- `invalidate!(cache, node)` removes every cached entry tagged with `node` or
+  any transitive descendant reachable from `node`, returning the number of
+  evicted entries while leaving independent entries intact.
+
+```@example variance
+key = uncertainty_cache_key(; data_hash="d1", mechanism=:ode, estimand=:ate,
+    intervention=:do1, conditioning=:baseline, config=(; order=9), seed=1,
+    package_version="0.10.3")
+cache = UncertaintyCache()
+val = cache_get!(cache, key; tags=[:M, :Y], dependencies=[:X => :M, :M => :Y]) do
+    sum(abs2, [1.0, 2.0])
+end
+evicted = invalidate!(cache, :X)
+@assert val == 5.0 && evicted == 1 && isempty(cache.entries)
+```
 
 ## Joint variance API
 
@@ -232,6 +315,10 @@ contrast_uncertainty
 propagate_uncertainty
 uncertainty_components
 mean_mcse
+uncertainty_cache_key
+UncertaintyCache
+cache_get!
+invalidate!
 ```
 
 ## References
@@ -239,3 +326,7 @@ mean_mcse
 - [Gelman et al., *Bayesian Data Analysis*, 3rd ed.](http://www.stat.columbia.edu/~gelman/book/)
 - [Särkkä and Svensson, *Bayesian Filtering and Smoothing* (2023)](https://users.aalto.fi/~ssarkka/pub/bfs_book_2023_online.pdf)
 - [Casella and Berger, *Statistical Inference*, 2nd ed.](https://www.cengage.com/c/statistical-inference-2e-casella/)
+- Julier, S. J. & Uhlmann, J. K. (1997). New extension of the Kalman filter to nonlinear systems. *Proceedings of SPIE 3068: Signal Processing, Sensor Fusion, and Target Recognition VI*, 182–193. [doi:10.1117/12.280797](https://doi.org/10.1117/12.280797)
+- Wan, E. A. & van der Merwe, R. (2000). The unscented Kalman filter for nonlinear estimation. *IEEE Adaptive Systems for Signal Processing, Communications, and Control Symposium*, 153–158. [doi:10.1109/ASSPCC.2000.882463](https://doi.org/10.1109/ASSPCC.2000.882463)
+- Golub, G. H. & Welsch, J. H. (1969). Calculation of Gauss quadrature rules. *Mathematics of Computation*, *23*(106), 221–230. [doi:10.1090/S0025-5718-69-99647-1](https://doi.org/10.1090/S0025-5718-69-99647-1)
+- Peherstorfer, B., Willcox, K. & Gunzburger, M. (2018). Survey of multifidelity methods in uncertainty propagation, inference, and optimization. *SIAM Review*, *60*(3), 550–591. [doi:10.1137/16M1082469](https://doi.org/10.1137/16M1082469)

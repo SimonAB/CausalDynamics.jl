@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Extended `propagate_uncertainty` with `:second_order` (Hessian curvature correction), `:unscented` (scaled sigma-point transform), `:quadrature` (tensor-product Gauss–Hermite with `max_dim` guard), and budgeted `:monte_carlo` (`relative_mcse`, `abs_tol`, `max_draws`, `stopping_criterion_met`, and `budget_exhausted` diagnostics).
+- Added content-addressed caching and transitive descendant invalidation via `uncertainty_cache_key`, `UncertaintyCache`, `cache_get!`, and `invalidate!`, documented in `docs/src/variance.md`.
+
 ## [0.10.3] - 2026-12-22
 
 ### Added
