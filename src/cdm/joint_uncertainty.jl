@@ -1,5 +1,6 @@
 export joint_uncertainty, joint_covariance, contrast_uncertainty,
-       propagate_uncertainty, uncertainty_components, mean_mcse
+       propagate_uncertainty, uncertainty_components, mean_mcse,
+       uncertainty_cache_key, UncertaintyCache, cache_get!, invalidate!
 
 # Row factor F has one centred row per independent unit or replicate.
 # The covariance is F'F. Long trajectories need never allocate a T × T matrix.
@@ -212,28 +213,184 @@ _joint_output(x::Tuple) = collect(x)
 _joint_output(x::NamedTuple) = x
 _joint_output(x) = throw(ArgumentError("propagated output must be a real scalar or vector"))
 
-"""
-    propagate_uncertainty(f, u; labels, method=:delta, jacobian=nothing, point=nothing)
+function _normalise_hessians(hessian, u::JointUncertainty, k::Int)
+    p = length(u.labels)
+    H_raw = applicable(hessian, u.estimate) ? hessian(u.estimate) : hessian
+    mats = if H_raw isa AbstractMatrix
+        k == 1 || throw(DimensionMismatch("single Hessian matrix requires scalar output (got $k outputs)"))
+        [H_raw]
+    elseif H_raw isa AbstractVector || H_raw isa Tuple
+        length(H_raw) == k || throw(DimensionMismatch("expected $k Hessian matrices, got $(length(H_raw))"))
+        collect(H_raw)
+    else
+        throw(ArgumentError("hessian must be a matrix, vector of matrices, or callable"))
+    end
+    out = Vector{Matrix{Float64}}(undef, k)
+    for idx in 1:k
+        M = mats[idx]
+        M isa AbstractMatrix && size(M) == (p, p) ||
+            throw(DimensionMismatch("Hessian $idx must be $p by $p"))
+        Mf = Matrix{Float64}(_joint_values(M, "Hessian"))
+        out[idx] = 0.5 .* (Mf .+ Mf')
+    end
+    return out
+end
 
-Apply a vector-to-scalar or vector-to-vector map. For `:delta`, supply a
-Jacobian matrix evaluated at the estimate, or a callable returning one.
-Use `:monte_carlo` for retained joint draws or paired bootstrap replicates.
-Use `:linear` for linear maps: when retained `:draws` or `:bootstrap` rows are
-available it transforms the rows directly; when `u` has `:analytic` covariance,
-`retain=false`, or `:influence` rows it propagates via `jacobian` (``J C J^\\top``).
-When `point` is `nothing`, the bootstrap and Jacobian point is `f(u.estimate)`
-and the draw-based point is the mean of transformed draws; supply `point` to
-override this explicitly. Influence rows always require a Jacobian.
+function _gauss_hermite_1d(order::Int)
+    order >= 2 || throw(ArgumentError("quadrature order must be at least 2"))
+    offdiag = [sqrt(Float64(i)) for i in 1:(order - 1)]
+    F = eigen(SymTridiagonal(zeros(Float64, order), offdiag))
+    nodes = Vector{Float64}(F.values)
+    weights = [F.vectors[1, q]^2 for q in 1:order]
+    weights ./= sum(weights)
+    return (; nodes, weights)
+end
+
+function _cholesky_factor(C::AbstractMatrix{Float64})
+    S = 0.5 .* (Matrix{Float64}(C) .+ Matrix{Float64}(C)')
+    F = cholesky(Symmetric(S); check = false)
+    if issuccess(F)
+        return Matrix{Float64}(F.L)
+    end
+    # Allow semidefinite symmetric covariance via eigendecomposition
+    E = eigen(Symmetric(S))
+    minimum(E.values) >= -1e-10 * max(1.0, maximum(abs, E.values)) ||
+        throw(ArgumentError("covariance must be positive semidefinite"))
+    return E.vectors * Diagonal(sqrt.(max.(E.values, 0.0)))
+end
+
+function _propagate_budgeted_mc(f, u::JointUncertainty, labels, params;
+        relative_mcse::Real, abs_tol::Real, min_draws::Int, batch_size::Int,
+        max_draws::Int, rng::AbstractRNG, sampler)
+    _joint_values([relative_mcse], "relative_mcse")
+    relative_mcse > 0 || throw(ArgumentError("relative_mcse must be positive"))
+    _joint_values([abs_tol], "abs_tol")
+    abs_tol > 0 || throw(ArgumentError("abs_tol must be positive"))
+    min_draws >= 2 || throw(ArgumentError("min_draws must be at least 2"))
+    batch_size >= 1 || throw(ArgumentError("batch_size must be positive"))
+    max_draws >= min_draws || throw(ArgumentError("max_draws must be at least min_draws"))
+
+    draw_fn = if sampler !== nothing
+        sampler
+    else
+        isnothing(u.covariance) && throw(ArgumentError(
+            "budgeted Monte Carlo without sampler requires analytic or retained covariance"))
+        L = _cholesky_factor(Matrix(u.covariance))
+        p = length(u.estimate)
+        (r, n_b) -> begin
+            Z = randn(r, p, n_b)
+            return transpose(u.estimate .+ L * Z) # n_b × p
+        end
+    end
+
+    k = length(labels)
+    rows_buf = Vector{Matrix{Float64}}()
+    n_total = 0
+    # Running Welford moments per coordinate for stopping check
+    mean_acc = zeros(Float64, k)
+    m2_acc = zeros(Float64, k)
+    met = false
+    achieved_mcse = fill(Inf, k)
+    achieved_rel = fill(Inf, k)
+
+    while n_total < max_draws
+        n_next = n_total == 0 ? min(min_draws, max_draws) : min(batch_size, max_draws - n_total)
+        X_in = draw_fn(rng, n_next)
+        Y_batch = Matrix{Float64}(undef, n_next, k)
+        for i in 1:n_next
+            yi = _joint_values(_joint_output(f(collect(view(X_in, i, :)))), "propagated draw")
+            length(yi) == k || throw(DimensionMismatch("propagated output length mismatch"))
+            @inbounds for j in 1:k
+                Y_batch[i, j] = yi[j]
+            end
+        end
+        push!(rows_buf, Y_batch)
+        for i in 1:n_next
+            n_total += 1
+            @inbounds for j in 1:k
+                delta = Y_batch[i, j] - mean_acc[j]
+                mean_acc[j] += delta / n_total
+                m2_acc[j] += delta * (Y_batch[i, j] - mean_acc[j])
+            end
+        end
+        if n_total >= min_draws
+            all_ok = true
+            @inbounds for j in 1:k
+                sdj = sqrt(max(0.0, m2_acc[j] / (n_total - 1)))
+                mcsej = sdj / sqrt(n_total)
+                denom = max(sdj, Float64(abs_tol))
+                relj = mcsej / denom
+                achieved_mcse[j] = mcsej
+                achieved_rel[j] = relj
+                tolj = max(Float64(relative_mcse) * sdj, Float64(abs_tol))
+                if !(mcsej <= tolj)
+                    all_ok = false
+                end
+            end
+            if all_ok
+                met = true
+                break
+            end
+        end
+    end
+
+    X_all = reduce(vcat, rows_buf)
+    diag_mc = merge(params.diagnostics, (;
+        relative_mcse_target = Float64(relative_mcse),
+        abs_tol = Float64(abs_tol),
+        max_draws = max_draws,
+        n_draws = n_total,
+        achieved_mcse = achieved_mcse,
+        achieved_relative_mcse = maximum(achieved_rel),
+        stopping_criterion_met = met,
+        budget_exhausted = !met,
+    ))
+    return joint_uncertainty(labels, nothing; kind = params.kind, context = params.context,
+        diagnostics = diag_mc, source = :draws, rows = X_all,
+        ids = collect(1:n_total), iid = true, retain = true)
+end
+
+"""
+    propagate_uncertainty(f, u; labels, method=:delta, jacobian=nothing, hessian=nothing,
+                          point=nothing, order=9, max_dim=4, alpha=1.0, beta=2.0, kappa=0.0,
+                          relative_mcse=nothing, abs_tol=1e-8, min_draws=500, batch_size=500,
+                          max_draws=100_000, rng=Random.default_rng(), sampler=nothing)
+
+Apply a vector-to-scalar or vector-to-vector map to `u::JointUncertainty`:
+- `:delta`: first-order Taylor propagation via `jacobian` (`J C J'`).
+- `:second_order`: Gaussian second-order bias and covariance correction via
+  `jacobian` and `hessian` (`μ_i = f_i + 0.5 tr(H_i Σ)`,
+  `Σ_ij = J_i Σ J_j' + 0.5 tr(H_i Σ H_j Σ)`).
+- `:unscented`: scaled unscented sigma-point propagation on Gaussian `(u.estimate, u.covariance)`.
+- `:quadrature`: tensor-product probabilist's Gauss–Hermite quadrature (`order`, `max_dim`).
+- `:linear`: exact row propagation for retained `:draws`/`:bootstrap`, else `J C J'`.
+- `:monte_carlo`: propagates retained `:draws`/`:bootstrap` rows, or when
+  `relative_mcse` is supplied, runs an explicit budgeted Monte Carlo simulation
+  recording `achieved_relative_mcse`, `n_draws`, and `budget_exhausted`.
 """
 function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:delta,
-                               jacobian=nothing, point=nothing)
+                               jacobian=nothing, hessian=nothing, point=nothing,
+                               order::Int=9, max_dim::Int=4,
+                               alpha::Real=1.0, beta::Real=2.0, kappa::Real=0.0,
+                               relative_mcse::Union{Nothing, Real}=nothing,
+                               abs_tol::Real=1e-8,
+                               min_draws::Int=500,
+                               batch_size::Int=500,
+                               max_draws::Int=100_000,
+                               rng::AbstractRNG=Random.default_rng(),
+                               sampler=nothing)
     m = u.metadata
-    method in (:delta, :monte_carlo, :linear) || throw(ArgumentError("unsupported propagation"))
+    method in (:delta, :second_order, :unscented, :quadrature, :monte_carlo, :linear) ||
+        throw(ArgumentError("unsupported propagation method :$method"))
     diagnostics = (; parent=m.diagnostics, source=m.source, method)
     params = (; kind=m.kind, context=m.context, diagnostics)
     if u.status !== :available
         est = isnothing(point) ? _joint_output(f(u.estimate)) : _joint_output(point)
         return joint_uncertainty(labels, est; params..., status=u.status)
+    end
+    if method === :monte_carlo && relative_mcse !== nothing
+        return _propagate_budgeted_mc(f, u, labels, params;
+            relative_mcse, abs_tol, min_draws, batch_size, max_draws, rng, sampler)
     end
     if method === :monte_carlo ||
             (method === :linear && !isnothing(u.rows) && m.source in (:draws, :bootstrap))
@@ -250,6 +407,80 @@ function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:d
         return joint_uncertainty(labels, est; params..., source=m.source,
             rows=X, ids=u.ids, iid=m.iid, retain=true)
     end
+    if method === :unscented
+        isnothing(u.covariance) && throw(ArgumentError("covariance required for :unscented"))
+        p = length(u.estimate)
+        a, b, kap = Float64(alpha), Float64(beta), Float64(kappa)
+        (isfinite(a) && a > 0 && isfinite(b) && isfinite(kap)) ||
+            throw(ArgumentError("unscented parameters alpha, beta, kappa must be finite with alpha > 0"))
+        λ = a * a * (p + kap) - p
+        (p + λ) > 0 || throw(ArgumentError("unscented scaling p + λ must be positive"))
+        L = _cholesky_factor(Matrix(u.covariance)) .* sqrt(p + λ)
+        pts = Vector{Vector{Float64}}(undef, 2p + 1)
+        pts[1] = copy(u.estimate)
+        for j in 1:p
+            col = view(L, :, j)
+            pts[1 + j] = u.estimate .+ col
+            pts[1 + p + j] = u.estimate .- col
+        end
+        wm = fill(1.0 / (2.0 * (p + λ)), 2p + 1)
+        wc = copy(wm)
+        wm[1] = λ / (p + λ)
+        wc[1] = λ / (p + λ) + (1.0 - a * a + b)
+        Y = stack(x -> _joint_values(_joint_output(f(x)), "unscented output"), pts; dims = 2)
+        k = size(Y, 1)
+        k == length(labels) || throw(DimensionMismatch("output length must match labels"))
+        μ_out = Y * wm
+        D = Y .- μ_out
+        Σ = zeros(Float64, k, k)
+        for idx in 1:(2p + 1)
+            di = view(D, :, idx)
+            Σ .+= wc[idx] .* (di * transpose(di))
+        end
+        tol = 1e-12 * max(opnorm(Σ, 1), 1.0)
+        Σ = _clamp_psd_roundoff(Σ, tol)
+        diag_ut = merge(diagnostics, (; alpha = a, beta = b, kappa = kap, n_sigma_points = 2p + 1))
+        return joint_uncertainty(labels, isnothing(point) ? μ_out : _joint_output(point);
+            kind = m.kind, context = m.context, diagnostics = diag_ut, covariance = Σ)
+    end
+    if method === :quadrature
+        isnothing(u.covariance) && throw(ArgumentError("covariance required for :quadrature"))
+        p = length(u.estimate)
+        p <= max_dim || throw(ArgumentError(
+            "tensor-product Gauss-Hermite quadrature dimension $p exceeds max_dim=$max_dim"))
+        gh = _gauss_hermite_1d(order)
+        L = _cholesky_factor(Matrix(u.covariance))
+        n_pts = order^p
+        k = length(labels)
+        Y = Matrix{Float64}(undef, k, n_pts)
+        W = Vector{Float64}(undef, n_pts)
+        z = Vector{Float64}(undef, p)
+        idx = 0
+        for ci in CartesianIndices(ntuple(_ -> order, p))
+            idx += 1
+            w = 1.0
+            @inbounds for d in 1:p
+                q = ci[d]
+                z[d] = gh.nodes[q]
+                w *= gh.weights[q]
+            end
+            W[idx] = w
+            yi = _joint_values(_joint_output(f(u.estimate .+ L * z)), "quadrature output")
+            length(yi) == k || throw(DimensionMismatch("output length must match labels"))
+            @inbounds for j in 1:k
+                Y[j, idx] = yi[j]
+            end
+        end
+        W ./= sum(W)
+        μ_out = Y * W
+        D = Y .- μ_out
+        Σ = (D .* reshape(W, 1, n_pts)) * transpose(D)
+        tol = 1e-12 * max(opnorm(Σ, 1), 1.0)
+        Σ = _clamp_psd_roundoff(Σ, tol)
+        diag_gh = merge(diagnostics, (; order, dimension = p, n_points = n_pts))
+        return joint_uncertainty(labels, isnothing(point) ? μ_out : _joint_output(point);
+            kind = m.kind, context = m.context, diagnostics = diag_gh, covariance = Σ)
+    end
     isnothing(jacobian) && throw(ArgumentError("Jacobian required"))
     J_raw = if jacobian isa AbstractMatrix
         jacobian
@@ -261,6 +492,26 @@ function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:d
     J_raw isa AbstractMatrix || throw(ArgumentError("Jacobian must be a matrix"))
     size(J_raw) == (length(labels), length(u.labels)) || throw(DimensionMismatch("Jacobian size"))
     J = _joint_values(J_raw, "Jacobian")
+    if method === :second_order
+        isnothing(hessian) && throw(ArgumentError("Hessian required for :second_order"))
+        isnothing(u.covariance) && throw(ArgumentError("covariance required for :second_order"))
+        C = Matrix{Float64}(u.covariance)
+        k = length(labels)
+        Hs = _normalise_hessians(hessian, u, k)
+        f0 = _joint_values(_joint_output(f(u.estimate)), "point estimate")
+        length(f0) == k || throw(DimensionMismatch("output length must match labels"))
+        μ_out = [f0[i] + 0.5 * tr(Hs[i] * C) for i in 1:k]
+        Σ = J * C * transpose(J)
+        for i in 1:k, j in i:k
+            add = 0.5 * tr(Hs[i] * C * Hs[j] * C)
+            Σ[i, j] += add
+            i != j && (Σ[j, i] += add)
+        end
+        tol = 1e-12 * max(opnorm(Σ, 1), 1.0)
+        Σ = _clamp_psd_roundoff(Σ, tol)
+        return joint_uncertainty(labels, isnothing(point) ? μ_out : _joint_output(point);
+            params..., covariance = Σ)
+    end
     est = isnothing(point) ? _joint_output(f(u.estimate)) : _joint_output(point)
     if m.source === :influence && !isnothing(u.rows)
         return joint_uncertainty(labels, est; params..., source=:influence,
@@ -301,4 +552,97 @@ function joint_uncertainty(first::JointUncertainty, second::JointUncertainty,
         vcat(map(v -> v.estimate, parts)...); kind=m.kind, context=m.context,
         rows=hcat(map(v -> v.rows, parts)...), source=m.source, ids=first.ids,
         retain=true, iid=m.iid, diagnostics=(; parents=map(v -> v.metadata.diagnostics, parts)))
+end
+
+# ---------------------------------------------------------------------------
+# Content-addressed cache identity & descendant invalidation (VP07.07–08)
+# ---------------------------------------------------------------------------
+
+"""
+    uncertainty_cache_key(; data_hash, mechanism, estimand, intervention,
+                          conditioning, config, seed, package_version)
+
+Compute a deterministic SHA-256 hex digest identifying an uncertainty calculation
+across data, mechanism, estimand, intervention, conditioning, fitting
+configuration, randomisation seed, and package revision.
+"""
+function uncertainty_cache_key(;
+        data_hash,
+        mechanism,
+        estimand,
+        intervention,
+        conditioning,
+        config,
+        seed,
+        package_version = string(pkgversion(@__MODULE__)))
+    payload = join((
+        "data=$(repr(data_hash))",
+        "mechanism=$(repr(mechanism))",
+        "estimand=$(repr(estimand))",
+        "intervention=$(repr(intervention))",
+        "conditioning=$(repr(conditioning))",
+        "config=$(repr(config))",
+        "seed=$(repr(seed))",
+        "package_version=$(repr(package_version))",
+    ), "\n")
+    return bytes2hex(sha256(payload))
+end
+
+"""
+Dependency-aware cache for invariant posterior draws, factorisations, nuisance
+fits, and covariance operators. `invalidate!(cache, tag)` removes every cached
+entry attached to `tag` or any descendant of `tag`.
+"""
+mutable struct UncertaintyCache
+    entries::Dict{String, Any}
+    key_tags::Dict{String, Set{Symbol}}
+    dependents::Dict{Symbol, Set{Symbol}}
+    hits::Int
+    misses::Int
+end
+
+UncertaintyCache() = UncertaintyCache(Dict{String, Any}(), Dict{String, Set{Symbol}}(),
+    Dict{Symbol, Set{Symbol}}(), 0, 0)
+
+function cache_get!(compute::Function, cache::UncertaintyCache, key::AbstractString;
+        tags::AbstractVector{Symbol} = Symbol[],
+        dependencies::AbstractVector{Pair{Symbol, Symbol}} = Pair{Symbol, Symbol}[])
+    k = String(key)
+    for (parent, child) in dependencies
+        push!(get!(Set{Symbol}, cache.dependents, parent), child)
+    end
+    if haskey(cache.entries, k)
+        cache.hits += 1
+        return cache.entries[k]
+    end
+    cache.misses += 1
+    val = compute()
+    cache.entries[k] = val
+    cache.key_tags[k] = Set{Symbol}(tags)
+    return val
+end
+
+"""Invalidate `node` and all transitive descendants in `cache`, returning the
+number of evicted cache entries."""
+function invalidate!(cache::UncertaintyCache, node::Symbol)
+    affected = Set{Symbol}([node])
+    queue = Symbol[node]
+    while !isempty(queue)
+        cur = popfirst!(queue)
+        for child in get(cache.dependents, cur, Set{Symbol}())
+            if !(child in affected)
+                push!(affected, child)
+                push!(queue, child)
+            end
+        end
+    end
+    evicted = 0
+    for k in collect(keys(cache.entries))
+        if !isempty(intersect(get(cache.key_tags, k, Set{Symbol}()), affected))
+            delete!(cache.entries, k)
+            delete!(cache.key_tags, k)
+            evicted += 1
+        end
+    end
+    return evicted
 end
