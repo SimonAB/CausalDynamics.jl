@@ -38,6 +38,7 @@ using CausalDynamics: CausalDynamics,
     FromOnsetSupport,
     GlobalSupport
 using DAGMakie
+using Graphs: add_edge!, add_vertex!, nv
 using DAGMakie: DAGState, NodeID, derive_graph, node_state, Intervention, intervention_label
 using Graphs: nv, has_edge
 
@@ -489,6 +490,7 @@ function _scm_labels(scm::GraphSCM)
 end
 
 function _state_bundle(state::DAGState)
+    _reject_undirected(state)
     (; graph, id_to_idx) = derive_graph(state)
     labels = [node_state(state, id).label for id in state.semantics.order]
     return graph, labels, id_to_idx
@@ -659,8 +661,9 @@ Named d-separation on an authored [`DAGState`](@ref).
 """
 function CausalDynamics.d_separated(state::DAGState, X, Y, Z = ())
     graph, _labels, id_to_idx = _state_bundle(state)
-    return d_separated(
+    return CausalDynamics.m_separated(
         graph,
+        _state_bidirected(state, id_to_idx),
         _resolve_state_set(id_to_idx, X),
         _resolve_state_set(id_to_idx, Y),
         _resolve_state_set(id_to_idx, Z),
@@ -672,9 +675,14 @@ end
     CausalDynamics.backdoor_adjustment_set(state::DAGState, X::Symbol, Y::Symbol)
 
 When `X`/`Y` are omitted, uses the state's `exposure` / `outcome` query roles.
-Returns `Set{Symbol}` (or `nothing`).
+Returns `Set{Symbol}` (or `nothing`). With `↔` arcs or `latent` nodes, the set contains
+measured variables only.
 """
 function CausalDynamics.backdoor_adjustment_set(state::DAGState, X::Symbol, Y::Symbol)
+    if _has_unmeasured(state)
+        adjustment = _observed_adjustment(state, X, Y)
+        return adjustment === nothing ? nothing : Set{Symbol}(adjustment)
+    end
     graph, labels, id_to_idx = _state_bundle(state)
     adj = backdoor_adjustment_set(
         graph,
@@ -687,11 +695,11 @@ end
 function CausalDynamics.backdoor_adjustment_set(state::DAGState)
     graph, labels, id_to_idx = _state_bundle(state)
     x_idx, y_idx = _query_exposure_outcome(state, id_to_idx)
-    adj = backdoor_adjustment_set(graph, x_idx, y_idx)
-    return _state_name_set(labels, adj)
+    return backdoor_adjustment_set(state, Symbol(labels[x_idx]), Symbol(labels[y_idx]))
 end
 
 function CausalDynamics.is_backdoor_adjustable(state::DAGState, X::Symbol, Y::Symbol)
+    _has_unmeasured(state) && return backdoor_adjustment_set(state, X, Y) !== nothing
     graph, _labels, id_to_idx = _state_bundle(state)
     return is_backdoor_adjustable(
         graph,
@@ -701,12 +709,13 @@ function CausalDynamics.is_backdoor_adjustable(state::DAGState, X::Symbol, Y::Sy
 end
 
 function CausalDynamics.is_backdoor_adjustable(state::DAGState)
-    graph, _labels, id_to_idx = _state_bundle(state)
+    _graph, labels, id_to_idx = _state_bundle(state)
     x_idx, y_idx = _query_exposure_outcome(state, id_to_idx)
-    return is_backdoor_adjustable(graph, x_idx, y_idx)
+    return is_backdoor_adjustable(state, Symbol(labels[x_idx]), Symbol(labels[y_idx]))
 end
 
 function CausalDynamics.find_backdoor_paths(state::DAGState, X::Symbol, Y::Symbol; kwargs...)
+    _reject_bidirected(state, "find_backdoor_paths")
     graph, _labels, id_to_idx = _state_bundle(state)
     return find_backdoor_paths(
         graph,
@@ -717,6 +726,7 @@ function CausalDynamics.find_backdoor_paths(state::DAGState, X::Symbol, Y::Symbo
 end
 
 function CausalDynamics.find_backdoor_paths(state::DAGState; kwargs...)
+    _reject_bidirected(state, "find_backdoor_paths")
     graph, _labels, id_to_idx = _state_bundle(state)
     x_idx, y_idx = _query_exposure_outcome(state, id_to_idx)
     return find_backdoor_paths(graph, x_idx, y_idx; kwargs...)
@@ -728,8 +738,20 @@ end
 
 Name-first causal identification on a [`DAGState`](@ref). When `query` is omitted,
 builds a `TotalEffectQuery` from the state's `exposure` and `outcome` query roles.
+
+With `↔` arcs or `latent` nodes:
+
+- total effects use a measured backdoor set, or else the Shpitser–Pearl ID algorithm
+  (`strategy = :shpitser_pearl_id`, empty `adjustment`: the estimand is not an adjustment
+  formula);
+- policy queries require a measured backdoor set;
+- front-door and instrumental-variable queries require measured, named mediators or an
+  instrument;
+- proximal queries require every latent node in the query and no `↔` arcs;
+- other query types throw `ArgumentError`.
 """
 function CausalDynamics.identify(state::DAGState, query::CausalQuery; missingness = nothing)
+    _has_unmeasured(state) && return _identify_unmeasured(state, query; missingness)
     graph, labels, _id_to_idx = _state_bundle(state)
     return CausalDynamics.identify(
         graph, query;
@@ -742,6 +764,7 @@ function CausalDynamics.identify(state::DAGState; missingness = nothing)
     graph, labels, id_to_idx = _state_bundle(state)
     xi, yi = _query_exposure_outcome(state, id_to_idx)
     query = TotalEffectQuery(Symbol(labels[xi]), Symbol(labels[yi]))
+    _has_unmeasured(state) && return _identify_unmeasured(state, query; missingness)
     return CausalDynamics.identify(
         graph, query;
         node_names = _state_node_names(labels),
@@ -763,10 +786,10 @@ function CausalDynamics.certify_selection(
     outcome::Union{Nothing, Symbol} = nothing,
     adjustment::AbstractVector{Symbol} = Symbol[],
 )
-    graph, labels, id_to_idx = _state_bundle(state)
+    (; graph, names, labels, id_to_idx) = _identification_inputs(state)
     t, y = _resolve_state_treatment_outcome(state, labels, id_to_idx, treatment, outcome)
     return CausalDynamics.certify_selection(
-        graph, _state_node_names(labels), t, y, spec;
+        graph, names, t, y, spec;
         adjustment = adjustment,
     )
 end
@@ -778,9 +801,9 @@ function CausalDynamics.certify_selection(
     selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol, MissingnessSpec};
     kwargs...,
 )
-    graph, labels, _id_to_idx = _state_bundle(state)
+    (; graph, names) = _identification_inputs(state)
     return CausalDynamics.certify_selection(
-        graph, _state_node_names(labels), treatment, outcome, selection;
+        graph, names, treatment, outcome, selection;
         kwargs...,
     )
 end
@@ -798,10 +821,10 @@ function CausalDynamics.find_selection_adjustment(
     outcome::Union{Nothing, Symbol} = nothing,
     forbidden::AbstractVector{Symbol} = Symbol[],
 )
-    graph, labels, id_to_idx = _state_bundle(state)
+    (; graph, names, labels, id_to_idx) = _identification_inputs(state)
     t, y = _resolve_state_treatment_outcome(state, labels, id_to_idx, treatment, outcome)
     return CausalDynamics.find_selection_adjustment(
-        graph, _state_node_names(labels), t, y, spec;
+        graph, names, t, y, spec;
         forbidden = forbidden,
     )
 end
@@ -813,9 +836,9 @@ function CausalDynamics.find_selection_adjustment(
     selection::Union{AbstractVector{Symbol}, SelectionSpec, Symbol};
     kwargs...,
 )
-    graph, labels, _id_to_idx = _state_bundle(state)
+    (; graph, names) = _identification_inputs(state)
     return CausalDynamics.find_selection_adjustment(
-        graph, _state_node_names(labels), treatment, outcome, selection;
+        graph, names, treatment, outcome, selection;
         kwargs...,
     )
 end
@@ -832,7 +855,9 @@ function CausalDynamics.certify_missingness(
     treatment::Union{Nothing, Symbol} = nothing,
     outcome::Union{Nothing, Symbol} = nothing,
 )
-    graph, labels, id_to_idx = _state_bundle(state)
+    _has_unmeasured(state) &&
+        _require_observed(state, spec.conditioning_set, "Conditioning variable")
+    (; graph, names, labels, id_to_idx) = _identification_inputs(state)
     t, y = _resolve_state_treatment_outcome(
         state, labels, id_to_idx, treatment, outcome;
         require = false,
@@ -840,7 +865,7 @@ function CausalDynamics.certify_missingness(
     return CausalDynamics.certify_missingness(
         spec;
         graph = graph,
-        node_names = _state_node_names(labels),
+        node_names = names,
         treatment = t,
         outcome = y,
     )
@@ -881,6 +906,7 @@ function CausalDynamics.infer_backdoor_effect(
     Y::Symbol;
     kwargs...,
 )
+    _reject_unmeasured(state, "infer_backdoor_effect")
     graph, labels, id_to_idx = _state_bundle(state)
     xi = _resolve_state_node(id_to_idx, X)
     yi = _resolve_state_node(id_to_idx, Y)
@@ -892,6 +918,7 @@ function CausalDynamics.infer_backdoor_effect(
 end
 
 function CausalDynamics.infer_backdoor_effect(state::DAGState, data; kwargs...)
+    _reject_unmeasured(state, "infer_backdoor_effect")
     graph, labels, id_to_idx = _state_bundle(state)
     xi, yi = _query_exposure_outcome(state, id_to_idx)
     return CausalDynamics.infer_backdoor_effect(
@@ -905,6 +932,7 @@ end
     DAGMakie.dagplot_dsep(state::DAGState, x::Symbol, y::Symbol, z=(); kwargs...)
 """
 function DAGMakie.dagplot_dsep(state::DAGState, x::Symbol, y::Symbol, z = (); kwargs...)
+    _reject_bidirected(state, "dagplot_dsep")
     graph, labels, id_to_idx = _state_bundle(state)
     xi = _resolve_state_node(id_to_idx, x)
     yi = _resolve_state_node(id_to_idx, y)
@@ -917,20 +945,35 @@ function DAGMakie.dagplot_dsep(state::DAGState, x::Symbol, y::Symbol, z = (); kw
     )
 end
 
+"""
+    _dagplot_backdoor_resolved(state, x, y, adjustment; kwargs...)
+
+Draw the backdoor figure, computing a measured adjustment set when none is supplied.
+Throw when latent nodes leave no measured set, rather than drawing an empty one.
+"""
 function _dagplot_backdoor_resolved(
-    graph,
-    labels,
-    id_to_idx,
-    xi::Int,
-    yi::Int,
+    state::DAGState,
+    x::Symbol,
+    y::Symbol,
     adjustment;
     kwargs...,
 )
-    adj_idx = if adjustment === nothing
+    _reject_bidirected(state, "dagplot_backdoor")
+    graph, labels, id_to_idx = _state_bundle(state)
+    xi = _resolve_state_node(id_to_idx, x)
+    yi = _resolve_state_node(id_to_idx, y)
+    adj_idx = if adjustment !== nothing
+        _require_observed(state, adjustment isa Symbol ? adjustment : collect(adjustment), "Adjustment variable")
+        _resolve_state_set(id_to_idx, adjustment)
+    elseif _has_unmeasured(state)
+        measured = _observed_adjustment(state, x, y)
+        measured === nothing && throw(ArgumentError(
+            "No measured backdoor adjustment set exists for $x → $y.",
+        ))
+        _resolve_state_set(id_to_idx, measured)
+    else
         adj = backdoor_adjustment_set(graph, xi, yi)
         adj === nothing ? Set{Int}() : Set{Int}(adj)
-    else
-        _resolve_state_set(id_to_idx, adjustment)
     end
     return dagplot_backdoor(graph, xi, yi; adjustment = adj_idx, labels = labels, kwargs...)
 end
@@ -940,16 +983,15 @@ end
     DAGMakie.dagplot_backdoor(state::DAGState, x::Symbol, y::Symbol; kwargs...)
 """
 function DAGMakie.dagplot_backdoor(state::DAGState, x::Symbol, y::Symbol; adjustment = nothing, kwargs...)
-    graph, labels, id_to_idx = _state_bundle(state)
-    xi = _resolve_state_node(id_to_idx, x)
-    yi = _resolve_state_node(id_to_idx, y)
-    return _dagplot_backdoor_resolved(graph, labels, id_to_idx, xi, yi, adjustment; kwargs...)
+    return _dagplot_backdoor_resolved(state, x, y, adjustment; kwargs...)
 end
 
 function DAGMakie.dagplot_backdoor(state::DAGState; adjustment = nothing, kwargs...)
-    graph, labels, id_to_idx = _state_bundle(state)
+    _graph, labels, id_to_idx = _state_bundle(state)
     xi, yi = _query_exposure_outcome(state, id_to_idx)
-    return _dagplot_backdoor_resolved(graph, labels, id_to_idx, xi, yi, adjustment; kwargs...)
+    return _dagplot_backdoor_resolved(
+        state, Symbol(labels[xi]), Symbol(labels[yi]), adjustment; kwargs...,
+    )
 end
 
 """
@@ -981,5 +1023,7 @@ end
 if isdefined(CausalDynamics, :PathGraph) && isdefined(DAGMakie, :dagplot_path_graph)
     DAGMakie.dagplot(pg::CausalDynamics.PathGraph; kwargs...) = DAGMakie.dagplot_path_graph(pg; kwargs...)
 end
+
+include("dagstate_unmeasured.jl")
 
 end # module

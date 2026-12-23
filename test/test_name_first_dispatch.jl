@@ -155,6 +155,100 @@ end
 
     if _HAS_DAGMAKIE_DISPATCH
         Core.eval(@__MODULE__, quote
+            @testset "DAGState unmeasured variables" begin
+                bidirected = DAGMakie.@dag begin
+                    A → Y
+                    A ↔ Y
+                    exposure = A
+                    outcome = Y
+                end
+                hidden = DAGMakie.@dag begin
+                    U → A
+                    U → Y
+                    A → Y
+                    latent = U
+                    exposure = A
+                    outcome = Y
+                end
+                for model in (bidirected, hidden)
+                    result = identify(model)
+                    @test !result.identifiable
+                    @test result.identification_status === :proved_nonidentifiable
+                    @test backdoor_adjustment_set(model) === nothing
+                    @test !is_backdoor_adjustable(model)
+                    @test !identify(model, InterventionalPolicyQuery(:A, :Y)).identifiable
+                    @test_throws ArgumentError identify(model, MediationQuery(:A, :Y, [:A]))
+                end
+                @test !d_separated(bidirected, :A, :Y)
+                @test_throws ArgumentError find_backdoor_paths(bidirected)
+                @test_throws ArgumentError DAGMakie.dagplot_backdoor(bidirected)
+                @test_throws ArgumentError DAGMakie.dagplot_backdoor(hidden)
+                @test_throws ArgumentError backdoor_adjustment_set(hidden, :U, :Y)
+                typed = DAGMakie.@dag begin
+                    U → A → Y
+                    U → Y
+                    exposure = A
+                    outcome = Y
+                end
+                u = DAGMakie.NodeID("U")
+                typed.semantics.nodes[u] = DAGMakie.DAGNodeSemantics(u, "U", DAGMakie.Latent, Dict{Symbol, Any}())
+                @test !identify(typed).identifiable
+
+                measured = DAGMakie.@dag begin
+                    U → W → A
+                    U → Y
+                    A → Y
+                    latent = U
+                    exposure = A
+                    outcome = Y
+                end
+                @test backdoor_adjustment_set(measured) == Set([:W])
+                adjusted = identify(measured)
+                @test adjusted.strategy === :backdoor
+                @test adjusted.adjustment == [:W]
+                @test !(:no_unmeasured_confounding in adjusted.assumptions)
+
+                frontdoor = DAGMakie.@dag begin
+                    A → M → Y
+                    A ↔ Y
+                    exposure = A
+                    outcome = Y
+                end
+                by_id = identify(frontdoor)
+                @test by_id.identifiable
+                @test by_id.strategy === :shpitser_pearl_id
+                @test by_id.graph_hash != identify(DAGMakie.derive_graph(frontdoor).graph, TotalEffectQuery(1, 3)).graph_hash
+                named = identify(frontdoor, FrontdoorQuery(:A, :Y; mediators = [:M]))
+                @test named.identifiable
+                @test named.mediators == [:M]
+                @test_throws ArgumentError identify(frontdoor, FrontdoorQuery(:A, :Y))
+
+                instrument = DAGMakie.@dag begin
+                    Z → A → Y
+                    A ↔ Y
+                end
+                @test identify(instrument, InstrumentalVariableQuery(:A, :Y; instrument = :Z)).identifiable
+                @test_throws ArgumentError identify(instrument, InstrumentalVariableQuery(:A, :Y))
+
+                proximal = DAGMakie.@dag begin
+                    U → Z
+                    U → W
+                    U → A → Y
+                    U → Y
+                    latent = U
+                end
+                @test identify(proximal, ProximalQuery(:A, :Y, :Z, :W; latent = [:U])).identifiable
+                @test_throws ArgumentError identify(proximal, ProximalQuery(:A, :Y, :Z, :W))
+
+                selected = DAGMakie.@dag begin
+                    A → Y
+                    A → S
+                    S ↔ Y
+                end
+                @test !certify_selection(selected, :A, :Y, [:S]).recoverable
+                @test find_selection_adjustment(selected, :A, :Y, [:S]) === nothing
+            end
+
             @testset "DAGState (@dag) name-first dispatch" begin
                 study = DAGMakie.@dag begin
                     W → A

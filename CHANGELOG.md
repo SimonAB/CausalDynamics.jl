@@ -5,6 +5,12 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.5] - 2026-12-23
+
+### Fixed
+
+- Name-first methods on a DAGMakie `DAGState` no longer ignore bidirected (`↔`) arcs or the `latent` role. Previously `identify` could report a confounded effect as identified, or propose adjusting for a latent variable. Total effects now use a measured backdoor set or the Shpitser–Pearl ID algorithm; adjustment, selection and missingness checks exclude latent variables. Routes that cannot represent unmeasured variables (including mediation and transport queries, `infer_backdoor_effect`, and some figures) now throw `ArgumentError`, as do states with undirected edges.
+
 ## [0.10.4] - 2026-12-23
 
 ### Added

@@ -57,6 +57,33 @@ IDSum
 IDRatio
 ```
 
+## Diagrams authored with `@dag`
+
+With DAGMakie loaded, name-first methods on a `DAGState` read `↔` arcs and latent
+nodes (the `latent` role or the `Latent` node type):
+
+```julia
+using CausalDynamics, DAGMakie
+
+frontdoor = @dag begin
+    A → M → Y
+    A ↔ Y
+    exposure = A
+    outcome = Y
+end
+
+identify(frontdoor).strategy           # :shpitser_pearl_id
+backdoor_adjustment_set(frontdoor)     # nothing
+```
+
+A total effect uses a backdoor set of measured variables when one exists, and the
+ID algorithm otherwise. An ID result has an empty `adjustment`: read `strategy`
+before choosing an estimator, because an unadjusted contrast is not the estimand.
+Front-door and instrumental-variable queries need named, measured mediators or an
+instrument. Proximal queries need every latent node listed in the query. Mediation
+and transport queries, and `infer_backdoor_effect`, throw `ArgumentError`.
+`derive_graph` alone keeps directed edges only and records no latent nodes.
+
 ## What a successful query establishes
 
 Choose the query to match the data and assumptions available. These checks

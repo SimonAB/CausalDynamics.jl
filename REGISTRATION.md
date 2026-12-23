@@ -1,5 +1,9 @@
 ## Registration status
 
+Version **0.10.5** is prepared for General registration. Name-first methods on a
+DAGMakie `DAGState` now respect `↔` arcs and latent nodes; earlier releases
+ignore both.
+
 Version **0.10.0** is prepared for General registration. See the
 [release notes](CHANGELOG.md) for the changes and supported versions.
 
