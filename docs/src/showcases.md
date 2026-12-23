@@ -38,7 +38,7 @@ Reproducible scripts live in [`scripts/showcases/miguel_kremer`](https://github.
 
 *Primary source:* Hernán & Robins (2020), *Causal Inference: What If*; public `causaldata` NHEFS extract.
 
-An annual two-node `DiscreteTimeCDM` (`:quit`, `:weight`) is parameterised to the observational *order of magnitude* of the textbook IPW contrast (`≈ +3.2` kg), not a fitted epidemiological weight model. Over an 11-year horizon with `2,000` paired shared-`U` draws (`seed = 2026`), sustained abstinence raises mean weight by `+3.50` kg relative to continued smoking, whereas a one-year quit pulse retains only `+0.32` kg by year 11 once smoking resumes; that contrast is structural. Temporal edge parity between `CausalWorkbench.workbench_temporal_payload` and `unroll_temporal_dag` is verified in [`scripts/showcases/nhefs`](https://github.com/SimonAB/causal-dynamics-book/tree/main/scripts/showcases/nhefs).
+An annual two-node `DiscreteTimeCDM` (`:quit`, `:weight`) takes its weight drifts as assumptions, chosen near the textbook IPW estimate (`≈ +3.4` kg); it is not a fitted weight model. Over an 11-year horizon with `2,000` paired shared-`U` draws (`seed = 2026`), the year-11 contrasts with continued smoking are `+3.50` kg for sustained abstinence and `+0.32` kg for a one-year quit pulse. Both restate the assumed drifts and are not estimates. Temporal edge parity between `CausalWorkbench.workbench_temporal_payload` and `unroll_temporal_dag` is verified in [`scripts/showcases/nhefs`](https://github.com/SimonAB/causal-dynamics-book/tree/main/scripts/showcases/nhefs).
 
 ![Two-slice temporal transition for the NHEFS cessation–weight CDM](assets/showcases/nhefs_temporal_graph.svg)
 
