@@ -254,4 +254,23 @@ end
         @test p_representation[:node_marker][][1] ==
               DAGMakie.interval_summary_node_marker()
     end
+
+    @testset "dagplot_reduced extension dispatch" begin
+        cg = CausalGraph(
+            [(1, 2), (2, 3), (1, 3), (4, 1), (4, 3)];
+            node_names = Dict(1 => :A, 2 => :M, 3 => :Y, 4 => :W),
+        )
+        ext = Base.get_extension(CausalDynamics, :CausalDynamicsDAGMakieExt)
+        @test ext !== nothing
+        fn = isdefined(DAGMakie, :dagplot_reduced) ? DAGMakie.dagplot_reduced : ext._dagplot_reduced
+
+        fig, ax, p = fn(cg; query = TotalEffectQuery(:A, :Y), transitive_reduction = true)
+        @test fig isa Figure
+        @test occursin("Visual-only", ax.subtitle[])
+        @test length(p[:node_pos][]) == 4
+
+        fig_proj, _ax_proj, p_proj = fn(cg; keep = [:A, :Y])
+        @test fig_proj isa Figure
+        @test length(p_proj[:node_pos][]) == 2
+    end
 end

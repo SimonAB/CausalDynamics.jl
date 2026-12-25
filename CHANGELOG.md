@@ -5,6 +5,13 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.7] - 2026-12-25
+
+### Added
+
+- Sparse-matrix DAG reduction operators (`src/graphs/reduction.jl`): `latent_project` (Verma–Pearl latent projection onto kept nodes or a query keep set), `query_keep_set`, `contract_groups` (quotient contraction with mutual feedback and cycle detection, plus `allow_cycles`), and visual-only `transitive_reduction`, with `CausalGraph` and `TemporalUnrolling` support.
+- `CausalDynamicsDAGMakieExt` reduction plotting dispatch (`_dagplot_reduced` / `DAGMakie.dagplot_reduced` when defined in `DAGMakie`) rendering projected or contracted mixed graphs with an explicit visual-only subtitle warning when `transitive_reduction = true`.
+
 ## [0.10.6] - 2026-12-25
 
 ### Added

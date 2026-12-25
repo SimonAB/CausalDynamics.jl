@@ -48,6 +48,7 @@ using Graphs
 using LinearAlgebra
 using Random
 using SHA
+using SparseArrays
 using Statistics
 
 include("utils/stable_hash.jl")
@@ -97,6 +98,7 @@ include("identification/selection_id.jl")
 include("identification/transport.jl")
 include("identification/path_mediators.jl")
 include("identification/report.jl")
+include("graphs/reduction.jl")
 
 # SCM framework
 include("scm/scm.jl")

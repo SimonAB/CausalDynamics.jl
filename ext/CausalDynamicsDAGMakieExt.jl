@@ -7,8 +7,14 @@ module CausalDynamicsDAGMakieExt
 
 using CausalDynamics: CausalDynamics,
     AbstractGraph,
+    CausalGraph,
     GraphSCM,
     Do,
+    get_node_names,
+    bidirected_edges,
+    latent_project,
+    contract_groups,
+    query_keep_set,
     find_backdoor_paths,
     backdoor_adjustment_set,
     d_separated,
@@ -1022,6 +1028,111 @@ end
 
 if isdefined(CausalDynamics, :PathGraph) && isdefined(DAGMakie, :dagplot_path_graph)
     DAGMakie.dagplot(pg::CausalDynamics.PathGraph; kwargs...) = DAGMakie.dagplot_path_graph(pg; kwargs...)
+end
+
+function _dagplot_reduced(
+    g::Union{CausalGraph, TemporalUnrolling};
+    keep = nothing,
+    groups = nothing,
+    query = nothing,
+    allow_cycles::Bool = false,
+    transitive_reduction::Bool = false,
+    kwargs...,
+)
+    if query !== nothing && keep !== nothing
+        throw(ArgumentError("Specify at most one of `query` or `keep`"))
+    end
+
+    cur = g
+    if query !== nothing
+        cur = latent_project(cur, query)
+    elseif keep !== nothing
+        cur = latent_project(cur, keep)
+    elseif cur isa TemporalUnrolling
+        cur = CausalDynamics._unrolling_to_causal_graph(cur)
+    end
+
+    plot_graph = cur.graph
+    gn = get_node_names(cur)
+    names_vec = Symbol[get(gn, i, Symbol(:v, i)) for i in 1:nv(cur)]
+    bidir = bidirected_edges(cur)
+    is_acyclic = true
+
+    if groups !== nothing
+        contracted = contract_groups(cur, groups; allow_cycles = allow_cycles)
+        if contracted isa CausalGraph
+            cur = contracted
+            plot_graph = cur.graph
+            gn = get_node_names(cur)
+            names_vec = Symbol[get(gn, i, Symbol(:v, i)) for i in 1:nv(cur)]
+            bidir = bidirected_edges(cur)
+        else
+            plot_graph = contracted.graph
+            names_vec = contracted.names
+            bidir = contracted.bidirected
+            is_acyclic = contracted.is_acyclic
+        end
+    end
+
+    if transitive_reduction
+        is_acyclic || throw(ArgumentError(
+            "transitive_reduction requires an acyclic graph; contracted quotient contains cycles",
+        ))
+        cur = CausalDynamics.transitive_reduction(cur)
+        plot_graph = cur.graph
+        gn = get_node_names(cur)
+        names_vec = Symbol[get(gn, i, Symbol(:v, i)) for i in 1:nv(cur)]
+        bidir = bidirected_edges(cur)
+    end
+
+    display_graph = isempty(bidir) ? plot_graph : DAGMakie.MixedGraph(plot_graph, bidir)
+
+    kw_dict = Dict{Symbol, Any}(kwargs)
+    caller_subtitle = pop!(kw_dict, :subtitle, nothing)
+    if !haskey(kw_dict, :labels) && !haskey(kw_dict, :nlabels)
+        kw_dict[:labels] = String.(names_vec)
+    end
+
+    fig, ax, p = DAGMakie.dagplot(display_graph; kw_dict...)
+    if transitive_reduction
+        ax.subtitle = caller_subtitle === nothing ?
+            "Visual-only transitive reduction (NOT causally equivalent)" :
+            caller_subtitle
+    elseif caller_subtitle !== nothing
+        ax.subtitle = caller_subtitle
+    end
+    return fig, ax, p
+end
+
+@static if isdefined(DAGMakie, :dagplot_reduced)
+"""
+    DAGMakie.dagplot_reduced(g::Union{CausalGraph, TemporalUnrolling}; keep=nothing, groups=nothing, query=nothing, allow_cycles=false, transitive_reduction=false, kwargs...)
+
+Apply [`query_keep_set`](@ref) / [`latent_project`](@ref) /
+[`contract_groups`](@ref) / [`CausalDynamics.transitive_reduction`](@ref) in
+sequence, convert to a `DAGMakie.MixedGraph` (or `DiGraph` when no bidirected
+edges remain), and render with `DAGMakie.dagplot`. Adds an explicit visual-only
+subtitle warning when `transitive_reduction == true`.
+"""
+function DAGMakie.dagplot_reduced(
+    g::Union{CausalGraph, TemporalUnrolling};
+    keep = nothing,
+    groups = nothing,
+    query = nothing,
+    allow_cycles::Bool = false,
+    transitive_reduction::Bool = false,
+    kwargs...,
+)
+    return _dagplot_reduced(
+        g;
+        keep = keep,
+        groups = groups,
+        query = query,
+        allow_cycles = allow_cycles,
+        transitive_reduction = transitive_reduction,
+        kwargs...,
+    )
+end
 end
 
 include("dagstate_unmeasured.jl")

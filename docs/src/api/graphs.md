@@ -67,6 +67,18 @@ Higher-order edges are **experimental** and not exported. Qualify as
 `CausalDynamics.Hypergraph`, `CausalDynamics.add_hyperedge!`, and related
 helpers. They are outside the `identify` / GraphSCM / CDM path.
 
+## Graph reduction and projection
+
+Sparse-matrix reduction operators for Verma–Pearl latent projection, query-focused
+node selection, quotient contraction, and visual-only transitive reduction.
+
+```@docs
+latent_project
+query_keep_set
+contract_groups
+transitive_reduction
+```
+
 ## Module overview
 
 ```@docs
