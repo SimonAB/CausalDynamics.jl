@@ -1,0 +1,330 @@
+/* ==========================================================================
+   CDCS Suite — Documenter.jl Shared Theme
+   Aligned with https://simonab.github.io/cdcs/styles.css
+   ========================================================================== */
+
+:root {
+  --cdcs-bg: #f8fafc;
+  --cdcs-surface: #ffffff;
+  --cdcs-surface-subtle: #f1f5f9;
+  --cdcs-ink: #0f172a;
+  --cdcs-ink-secondary: #334155;
+  --cdcs-ink-muted: #64748b;
+  --cdcs-accent: #0e7490;
+  --cdcs-accent-bright: #008b8b;
+  --cdcs-accent-deep: #1b4965;
+  --cdcs-accent-tint: #ecfeff;
+  --cdcs-accent-border: #bae6fd;
+  --cdcs-border: #e2e8f0;
+  --cdcs-border-strong: #cbd5e1;
+  --cdcs-code-bg: #0f172a;
+  --cdcs-code-ink: #f1f5f9;
+  --cdcs-shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --cdcs-shadow-md: 0 4px 14px rgba(15, 23, 42, 0.07);
+
+  --cdcs-badge-structural-bg: #eff6ff;
+  --cdcs-badge-structural-ink: #1d4ed8;
+  --cdcs-badge-dynamical-bg: #ecfeff;
+  --cdcs-badge-dynamical-ink: #0e7490;
+  --cdcs-badge-observable-bg: #f0fdf4;
+  --cdcs-badge-observable-ink: #15803d;
+  --cdcs-badge-visualisation-bg: #fefce8;
+  --cdcs-badge-visualisation-ink: #a16207;
+  --cdcs-badge-interactive-bg: #faf5ff;
+  --cdcs-badge-interactive-ink: #7e22ce;
+
+  --cdcs-font-serif: Georgia, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  --cdcs-font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --cdcs-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+}
+
+html.theme--documenter-dark {
+  --cdcs-bg: #0b1220;
+  --cdcs-surface: #111827;
+  --cdcs-surface-subtle: #1a2332;
+  --cdcs-ink: #e2e8f0;
+  --cdcs-ink-secondary: #cbd5e1;
+  --cdcs-ink-muted: #94a3b8;
+  --cdcs-accent: #38bdf8;
+  --cdcs-accent-bright: #5eead4;
+  --cdcs-accent-deep: #bae6fd;
+  --cdcs-accent-tint: #132234;
+  --cdcs-accent-border: #2c4257;
+  --cdcs-border: #243044;
+  --cdcs-border-strong: #334155;
+  --cdcs-code-bg: #020617;
+  --cdcs-code-ink: #e2e8f0;
+  --cdcs-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cdcs-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+
+  --cdcs-badge-structural-bg: #172554;
+  --cdcs-badge-structural-ink: #93c5fd;
+  --cdcs-badge-dynamical-bg: #134e4a;
+  --cdcs-badge-dynamical-ink: #5eead4;
+  --cdcs-badge-observable-bg: #14532d;
+  --cdcs-badge-observable-ink: #86efac;
+  --cdcs-badge-visualisation-bg: #422006;
+  --cdcs-badge-visualisation-ink: #fcd34d;
+  --cdcs-badge-interactive-bg: #3b0764;
+  --cdcs-badge-interactive-ink: #d8b4fe;
+}
+
+/* Base typography & chrome alignment */
+body {
+  font-family: var(--cdcs-font-sans);
+}
+
+#documenter .docs-main article.content h1,
+#documenter .docs-main article.content h2 {
+  font-family: var(--cdcs-font-serif);
+  letter-spacing: -0.01em;
+}
+
+#documenter .docs-main article.content h1 {
+  color: var(--cdcs-accent-deep);
+  border-bottom: 1px solid var(--cdcs-border);
+  padding-bottom: 0.35rem;
+}
+
+#documenter .docs-main article.content a {
+  color: var(--cdcs-accent);
+}
+
+#documenter .docs-main article.content a:hover {
+  color: var(--cdcs-accent-deep);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+#documenter .docs-sidebar .docs-logo img {
+  max-height: 5.5rem;
+  width: auto;
+}
+
+#documenter .docs-sidebar .docs-package-name {
+  font-family: var(--cdcs-font-serif);
+  letter-spacing: 0.01em;
+}
+
+#documenter .docs-main article.content table {
+  border-collapse: collapse;
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid var(--cdcs-border);
+}
+
+#documenter .docs-main article.content table th {
+  background-color: var(--cdcs-surface-subtle);
+  color: var(--cdcs-ink);
+  font-weight: 600;
+}
+
+/* CDCS Suite Top Banner */
+.cdcs-suite-banner {
+  background: linear-gradient(135deg, var(--cdcs-accent-tint) 0%, var(--cdcs-surface) 100%);
+  border: 1px solid var(--cdcs-accent-border);
+  border-left: 4px solid var(--cdcs-accent);
+  border-radius: 8px;
+  padding: 1rem 1.2rem;
+  margin: 0.75rem 0 1.4rem 0;
+  box-shadow: var(--cdcs-shadow-sm);
+}
+
+.cdcs-suite-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.cdcs-suite-kicker {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--cdcs-accent-deep);
+}
+
+.cdcs-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.cdcs-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  padding: 0.16rem 0.55rem;
+  border-radius: 999px;
+  line-height: 1.4;
+}
+
+.cdcs-badge-structural {
+  background-color: var(--cdcs-badge-structural-bg);
+  color: var(--cdcs-badge-structural-ink);
+}
+
+.cdcs-badge-dynamical {
+  background-color: var(--cdcs-badge-dynamical-bg);
+  color: var(--cdcs-badge-dynamical-ink);
+}
+
+.cdcs-badge-observable {
+  background-color: var(--cdcs-badge-observable-bg);
+  color: var(--cdcs-badge-observable-ink);
+}
+
+.cdcs-badge-visualisation {
+  background-color: var(--cdcs-badge-visualisation-bg);
+  color: var(--cdcs-badge-visualisation-ink);
+}
+
+.cdcs-badge-interactive {
+  background-color: var(--cdcs-badge-interactive-bg);
+  color: var(--cdcs-badge-interactive-ink);
+}
+
+.cdcs-suite-banner p {
+  margin: 0 0 0.65rem 0;
+  color: var(--cdcs-ink-secondary);
+  font-size: 0.96rem;
+  line-height: 1.55;
+}
+
+.cdcs-suite-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  font-size: 0.82rem;
+}
+
+.cdcs-suite-links a {
+  display: inline-block;
+  padding: 0.2rem 0.55rem;
+  border-radius: 5px;
+  background-color: var(--cdcs-surface);
+  border: 1px solid var(--cdcs-border);
+  color: var(--cdcs-ink-secondary) !important;
+  font-weight: 500;
+  text-decoration: none !important;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.cdcs-suite-links a:hover {
+  border-color: var(--cdcs-accent);
+  color: var(--cdcs-accent) !important;
+  background-color: var(--cdcs-accent-tint);
+}
+
+.cdcs-suite-links a.cdcs-suite-portal {
+  background-color: var(--cdcs-accent);
+  border-color: var(--cdcs-accent);
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+html.theme--documenter-dark .cdcs-suite-links a.cdcs-suite-portal {
+  color: #0b1220 !important;
+}
+
+.cdcs-suite-links a.cdcs-suite-portal:hover {
+  opacity: 0.92;
+}
+
+/* Landing-page navigation cards */
+.cdcs-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+  margin: 1.1rem 0 1.5rem 0;
+}
+
+.cdcs-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background-color: var(--cdcs-surface);
+  border: 1px solid var(--cdcs-border);
+  border-radius: 8px;
+  padding: 0.95rem 1.05rem;
+  box-shadow: var(--cdcs-shadow-sm);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.cdcs-card:hover {
+  border-color: var(--cdcs-accent);
+  box-shadow: var(--cdcs-shadow-md);
+  transform: translateY(-1px);
+}
+
+.cdcs-card-kicker {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--cdcs-accent);
+}
+
+.cdcs-card-title {
+  font-family: var(--cdcs-font-serif);
+  font-size: 1.04rem;
+  font-weight: 700;
+  color: var(--cdcs-ink);
+  margin: 0;
+}
+
+.cdcs-card p {
+  margin: 0;
+  font-size: 0.89rem;
+  color: var(--cdcs-ink-secondary);
+  line-height: 1.5;
+}
+
+.cdcs-card-link {
+  margin-top: auto;
+  padding-top: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+/* Dark-slate install strip matching cdcs/styles.css */
+.cdcs-install-box {
+  background-color: var(--cdcs-code-bg);
+  color: var(--cdcs-code-ink);
+  border: 1px solid var(--cdcs-border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 1rem 0 1.35rem 0;
+}
+
+.cdcs-install-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.76rem;
+  color: #94a3b8;
+  border-bottom: 1px solid #1e293b;
+}
+
+.cdcs-install-box pre {
+  margin: 0 !important;
+  padding: 0.7rem 0.9rem !important;
+  background: transparent !important;
+  border: none !important;
+  color: var(--cdcs-code-ink) !important;
+  font-family: var(--cdcs-font-mono);
+  font-size: 0.86rem;
+  overflow-x: auto;
+}
+
+.cdcs-install-box code {
+  background: transparent !important;
+  color: inherit !important;
+  padding: 0 !important;
+}
