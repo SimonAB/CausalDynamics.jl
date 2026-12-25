@@ -12,14 +12,16 @@ with TMLE / PPL façades that attach metadata.
 - `node_props::Dict{Int, Dict{Symbol, Any}}`
 - `edge_props::Dict{Tuple{Int, Int}, Dict{Symbol, Any}}`
 - `graph_props::Dict{Symbol, Any}`
+- `bidirected::Vector{Tuple{Int, Int}}`
 
-See also: `set_node_prop!`, `get_node_prop`, `attach_data!`.
+See also: `set_node_prop!`, `get_node_prop`, `attach_data!`, `add_bidirected_edge!`, `bidirected_edges`.
 """
 struct CausalGraph <: Graphs.AbstractGraph{Int}
     graph::Graphs.DiGraph
     node_props::Dict{Int, Dict{Symbol, Any}}
     edge_props::Dict{Tuple{Int, Int}, Dict{Symbol, Any}}
     graph_props::Dict{Symbol, Any}
+    bidirected::Vector{Tuple{Int, Int}}
     
     function CausalGraph(n::Integer)
         if n < 0
@@ -29,14 +31,24 @@ struct CausalGraph <: Graphs.AbstractGraph{Int}
         node_props = Dict{Int, Dict{Symbol, Any}}()
         edge_props = Dict{Tuple{Int, Int}, Dict{Symbol, Any}}()
         graph_props = Dict{Symbol, Any}()
-        return new(g, node_props, edge_props, graph_props)
+        return new(g, node_props, edge_props, graph_props, Tuple{Int, Int}[])
     end
     
     function CausalGraph(g::Graphs.DiGraph)
         node_props = Dict{Int, Dict{Symbol, Any}}()
         edge_props = Dict{Tuple{Int, Int}, Dict{Symbol, Any}}()
         graph_props = Dict{Symbol, Any}()
-        return new(g, node_props, edge_props, graph_props)
+        return new(g, node_props, edge_props, graph_props, Tuple{Int, Int}[])
+    end
+
+    function CausalGraph(
+        g::Graphs.DiGraph,
+        node_props::Dict{Int, Dict{Symbol, Any}},
+        edge_props::Dict{Tuple{Int, Int}, Dict{Symbol, Any}},
+        graph_props::Dict{Symbol, Any},
+        bidirected::Vector{Tuple{Int, Int}} = Tuple{Int, Int}[],
+    )
+        return new(g, node_props, edge_props, graph_props, bidirected)
     end
 end
 
@@ -64,6 +76,7 @@ Create a `CausalGraph` from edge specifications with optional properties.
 function CausalGraph(edges::Union{Vector{Tuple{Int, Int}}, Dict{Int, Vector{Int}}};
     node_names::Union{Dict{Int, Symbol}, Nothing}=nothing,
     data=nothing,
+    bidirected=Tuple{Int, Int}[],
     kwargs...
 )
     # Convert edges to edge list if needed
@@ -96,6 +109,21 @@ function CausalGraph(edges::Union{Vector{Tuple{Int, Int}}, Dict{Int, Vector{Int}
     if node_names !== nothing
         for (idx, name) in node_names
             set_node_prop!(g, idx, :name, name)
+        end
+    end
+
+    # Attach bidirected edges if provided
+    for pair in bidirected
+        length(pair) == 2 || throw(ArgumentError("Invalid bidirected edge $pair; expected 2-tuple"))
+        u, v = pair[1], pair[2]
+        if u isa Symbol && v isa Symbol
+            add_bidirected_edge!(g, u, v)
+        elseif u isa Integer && v isa Integer
+            add_bidirected_edge!(g, u, v)
+        else
+            throw(ArgumentError(
+                "Bidirected edge endpoints must both be Integers or both be Symbols; got ($(typeof(u)), $(typeof(v)))",
+            ))
         end
     end
     
@@ -637,6 +665,7 @@ function Graphs.rem_edge!(g::CausalGraph, s::Integer, d::Integer)
 end
 
 function Graphs.rem_vertex!(g::CausalGraph, v::Integer)
+    n_before = Graphs.nv(g.graph)
     # Remove node properties
     if haskey(g.node_props, v)
         delete!(g.node_props, v)
@@ -651,7 +680,20 @@ function Graphs.rem_vertex!(g::CausalGraph, v::Integer)
     for edge in edges_to_remove
         delete!(g.edge_props, edge)
     end
-    return Graphs.rem_vertex!(g.graph, v)
+    result = Graphs.rem_vertex!(g.graph, v)
+    if result && !isempty(g.bidirected)
+        updated = Tuple{Int, Int}[]
+        for (a, b) in g.bidirected
+            (a == v || b == v) && continue
+            na = (v < n_before && a == n_before) ? Int(v) : a
+            nb = (v < n_before && b == n_before) ? Int(v) : b
+            push!(updated, minmax(na, nb))
+        end
+        sort!(unique!(updated))
+        empty!(g.bidirected)
+        append!(g.bidirected, updated)
+    end
+    return result
 end
 
 # Neighbour operations
@@ -686,8 +728,53 @@ Base.eltype(::Type{CausalGraph}) = Int
 # Conversion
 Base.convert(::Type{Graphs.DiGraph}, g::CausalGraph) = g.graph
 
+function _cg_node_index(cg::CausalGraph, name::Symbol)::Int
+    names = get_node_names(cg)
+    isempty(names) && throw(ArgumentError(
+        "CausalGraph has no node names; cannot resolve symbol :$name",
+    ))
+    for (idx, sym) in names
+        sym == name && return idx
+    end
+    throw(ArgumentError("Symbol :$name not found in CausalGraph node names"))
+end
+
+"""
+    add_bidirected_edge!(cg::CausalGraph, u, v) -> CausalGraph
+
+Add a bidirected edge ``u \\leftrightarrow v`` (representing unmeasured shared
+confounding) to `cg`. Accepts integer vertex indices or `Symbol` node names
+registered on `cg`. Canonicalises endpoint order and ignores duplicates.
+"""
+function add_bidirected_edge!(cg::CausalGraph, u::Integer, v::Integer)
+    ui, vi = Int(u), Int(v)
+    n = Graphs.nv(cg.graph)
+    (1 <= ui <= n) || throw(ArgumentError("Node index $ui is out of range [1, $n]"))
+    (1 <= vi <= n) || throw(ArgumentError("Node index $vi is out of range [1, $n]"))
+    ui == vi && throw(ArgumentError("Bidirected edges require distinct endpoints, got ($ui, $vi)"))
+    pair = minmax(ui, vi)
+    if !(pair in cg.bidirected)
+        push!(cg.bidirected, pair)
+        sort!(cg.bidirected)
+    end
+    return cg
+end
+
+function add_bidirected_edge!(cg::CausalGraph, u::Symbol, v::Symbol)
+    return add_bidirected_edge!(cg, _cg_node_index(cg, u), _cg_node_index(cg, v))
+end
+
+"""
+    bidirected_edges(cg::CausalGraph) -> Vector{Tuple{Int, Int}}
+
+Return the sorted list of canonicalised bidirected edges ``(u, v)`` with
+``u < v`` stored on `cg`.
+"""
+bidirected_edges(cg::CausalGraph) = copy(cg.bidirected)
+
 export CausalGraph, set_prop!, get_prop, has_prop, delete_prop!,
        set_node_prop!, get_node_prop, has_node_prop, delete_node_prop!,
        set_edge_prop!, get_edge_prop, has_edge_prop, delete_edge_prop!,
        get_node_names, get_node_name,
-       attach_data!, get_data, has_data
+       attach_data!, get_data, has_data,
+       add_bidirected_edge!, bidirected_edges

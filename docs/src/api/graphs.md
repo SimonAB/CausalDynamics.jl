@@ -31,7 +31,11 @@ validate_causal_graph
 
 ## CausalGraph metadata
 
-Optional property bag and attached data on a causal graph wrapper.
+Optional property bag and attached data on a causal graph wrapper. `CausalGraph`
+also stores bidirected `↔` confounding arcs via [`add_bidirected_edge!`](@ref)
+and [`bidirected_edges`](@ref); when bidirected edges are present,
+[`identify`](@ref) on a `CausalGraph` automatically routes to
+[`shpitser_pearl_id`](@ref).
 
 ```@docs
 CausalGraph
@@ -53,6 +57,8 @@ get_edge_prop
 set_edge_prop!
 has_edge_prop
 delete_edge_prop!
+add_bidirected_edge!
+bidirected_edges
 ```
 
 ## Hypergraphs

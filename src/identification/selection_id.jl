@@ -571,6 +571,108 @@ find_selection_adjustment(
     kwargs...,
 ) = find_selection_adjustment(graph, nothing, treatment, outcome, selection; kwargs...)
 
+function _temporal_node_names(u::TemporalUnrolling)::Dict{Int, Symbol}
+    return Dict{Int, Symbol}(
+        i => Symbol(temporal_node_label(u, i))
+        for i in eachindex(u.index_node)
+    )
+end
+
+_resolve_temporal_symbol(::TemporalUnrolling, node::Symbol)::Symbol = node
+_resolve_temporal_symbol(::TemporalUnrolling, node::Tuple{Symbol, Nothing})::Symbol = node[1]
+
+function _resolve_temporal_symbol(u::TemporalUnrolling, node::Tuple{Symbol, Integer})::Symbol
+    var, t_raw = node
+    t = Int(t_raw)
+    if haskey(u.node_index, (var, t))
+        return Symbol(temporal_node_label(u, u.node_index[(var, t)]))
+    end
+    if haskey(u.node_index, (var, nothing))
+        descriptor = _temporal_node_spec(u.spec, var)
+        if 0 <= t <= u.T && _active_at(descriptor, t)
+            return Symbol(temporal_node_label(u, u.node_index[(var, nothing)]))
+        end
+    end
+    return Symbol(var, "[", t, "]")
+end
+
+function _resolve_temporal_symbol(::TemporalUnrolling, node)
+    throw(ArgumentError(
+        "TemporalUnrolling node must be a Symbol or (Symbol, Int) tuple; got $(typeof(node))",
+    ))
+end
+
+_resolve_temporal_node_list(u::TemporalUnrolling, node::Symbol) =
+    Symbol[_resolve_temporal_symbol(u, node)]
+_resolve_temporal_node_list(u::TemporalUnrolling, node::Tuple{Symbol, Integer}) =
+    Symbol[_resolve_temporal_symbol(u, node)]
+_resolve_temporal_node_list(u::TemporalUnrolling, node::Tuple{Symbol, Nothing}) =
+    Symbol[_resolve_temporal_symbol(u, node)]
+_resolve_temporal_node_list(u::TemporalUnrolling, spec::SelectionSpec) =
+    Symbol[_resolve_temporal_symbol(u, s) for s in spec.selection_nodes]
+_resolve_temporal_node_list(u::TemporalUnrolling, nodes::Union{AbstractVector, AbstractSet, Tuple}) =
+    Symbol[_resolve_temporal_symbol(u, s) for s in nodes]
+
+"""
+    certify_selection(u::TemporalUnrolling, treatment, outcome, selection; adjustment=Symbol[]) -> SelectionCertificate
+
+Resolve `(Symbol, Int)` tuples, `Symbol`s (matching single/enduring nodes or
+unrolled labels), or [`SelectionSpec`](@ref) / [`MissingnessSpec`](@ref) on
+`u::TemporalUnrolling` to node names of `u.graph` and delegate to
+[`certify_selection`](@ref).
+"""
+function certify_selection(
+    u::TemporalUnrolling,
+    treatment,
+    outcome,
+    selection;
+    adjustment = Symbol[],
+)
+    names = _temporal_node_names(u)
+    t_sym = _resolve_temporal_symbol(u, treatment)
+    y_sym = _resolve_temporal_symbol(u, outcome)
+    sel_syms = _resolve_temporal_node_list(u, selection)
+    adj_syms = _resolve_temporal_node_list(u, adjustment)
+    return certify_selection(u.graph, names, t_sym, y_sym, sel_syms; adjustment = adj_syms)
+end
+
+function certify_selection(
+    u::TemporalUnrolling,
+    treatment,
+    outcome,
+    spec::MissingnessSpec;
+    adjustment = spec.conditioning_set,
+)
+    names = _temporal_node_names(u)
+    t_sym = _resolve_temporal_symbol(u, treatment)
+    y_sym = _resolve_temporal_symbol(u, outcome)
+    sel_syms = _resolve_temporal_node_list(u, spec.indicators)
+    adj_syms = _resolve_temporal_node_list(u, adjustment)
+    return certify_selection(u.graph, names, t_sym, y_sym, sel_syms; adjustment = adj_syms)
+end
+
+"""
+    find_selection_adjustment(u::TemporalUnrolling, treatment, outcome, selection; forbidden=Symbol[]) -> Union{Nothing, Vector{Symbol}}
+
+Resolve `(Symbol, Int)` tuples, `Symbol`s (matching single/enduring nodes or
+unrolled labels), or [`SelectionSpec`](@ref) on `u::TemporalUnrolling` to node
+names of `u.graph` and delegate to [`find_selection_adjustment`](@ref).
+"""
+function find_selection_adjustment(
+    u::TemporalUnrolling,
+    treatment,
+    outcome,
+    selection;
+    forbidden = Symbol[],
+)
+    names = _temporal_node_names(u)
+    t_sym = _resolve_temporal_symbol(u, treatment)
+    y_sym = _resolve_temporal_symbol(u, outcome)
+    sel_syms = _resolve_temporal_node_list(u, selection)
+    forb_syms = _resolve_temporal_node_list(u, forbidden)
+    return find_selection_adjustment(u.graph, names, t_sym, y_sym, sel_syms; forbidden = forb_syms)
+end
+
 is_certified(c::SelectionCertificate)::Bool = c.recoverable
 pch_level(::SelectionCertificate)::Symbol = :L2
 stratum_role(::SelectionCertificate)::Symbol = :structural_observable

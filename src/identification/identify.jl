@@ -165,7 +165,7 @@ Optional `missingness::MissingnessSpec` attaches a [`MissingnessCertificate`](@r
 on `result.missingness` (MAR/MNAR claims). Causal backdoor `identifiable` is
 unchanged by the missingness claim; check both fields before estimation.
 """
-function identify(
+function _identify_backdoor(
     g::AbstractGraph,
     query::TotalEffectQuery;
     node_names = nothing,
@@ -205,6 +205,15 @@ function identify(
         Tuple{eltype(adjustment), Int}[],
         miss,
     )
+end
+
+function identify(
+    g::AbstractGraph,
+    query::TotalEffectQuery;
+    node_names = nothing,
+    missingness = nothing,
+)
+    return _identify_backdoor(g, query; node_names = node_names, missingness = missingness)
 end
 
 """

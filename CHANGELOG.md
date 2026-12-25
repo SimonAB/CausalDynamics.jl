@@ -5,6 +5,14 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.11.0] - 2026-12-25
+
+### Added
+
+- `certify_selection` and `find_selection_adjustment` dispatch on `TemporalUnrolling`, resolving `(Symbol, Int)` tuples, `Symbol` node labels, `SelectionSpec`, and `MissingnessSpec` (in `certify_selection`).
+- Native bidirected `↔` edge support on `CausalGraph` via `add_bidirected_edge!` and `bidirected_edges`, with automatic Shpitser–Pearl `ID` routing in `identify(::CausalGraph, ...)`.
+- `:mc` alias for `:monte_carlo` in `propagate_uncertainty`.
+
 ## [0.10.5] - 2026-12-23
 
 ### Fixed

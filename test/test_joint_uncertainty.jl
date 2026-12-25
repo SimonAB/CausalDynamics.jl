@@ -209,6 +209,23 @@ using Test, CausalDynamics, LinearAlgebra, Random, Statistics
     @test uncertainty_components(pmc_ex).diagnostics.budget_exhausted === true
     @test uncertainty_components(pmc_ex).diagnostics.n_draws == 300
 
+    # :mc alias for :monte_carlo
+    u_draws = joint_uncertainty(labels, nothing; posterior..., rows=X, ids, iid=true)
+    y_mc = propagate_uncertainty(x -> [x[1]^2, prod(x)], u_draws;
+        labels=[:square, :product], method=:mc)
+    y_full = propagate_uncertainty(x -> [x[1]^2, prod(x)], u_draws;
+        labels=[:square, :product], method=:monte_carlo)
+    @test y_mc.rows ≈ y_full.rows
+    @test y_mc.estimate ≈ y_full.estimate
+    @test uncertainty_components(y_mc).diagnostics.method === :monte_carlo
+
+    pmc_alias = propagate_uncertainty(f_prod, u_nl; labels=[:prod], method=:mc,
+        relative_mcse=0.02, min_draws=1000, batch_size=500, max_draws=20_000, rng=MersenneTwister(77))
+    @test uncertainty_components(pmc_alias).diagnostics.parent === pmc.metadata.diagnostics.parent
+    @test uncertainty_components(pmc_alias).diagnostics.method === :monte_carlo
+    @test pmc_alias.estimate ≈ pmc.estimate
+    @test joint_covariance(pmc_alias) ≈ joint_covariance(pmc)
+
     # Cache key identity & descendant invalidation
     k1 = uncertainty_cache_key(; data_hash="d1", mechanism=:m1, estimand=:ate,
         intervention=:do1, conditioning=:obs, config=(; k=2), seed=1, package_version="0.10.3")

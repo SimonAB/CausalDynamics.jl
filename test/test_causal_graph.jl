@@ -63,4 +63,48 @@ using Test
         dg = convert(DiGraph, g)
         @test has_edge(dg, 1, 2)
     end
+
+    @testset "bidirected edges and identification routing" begin
+        # Frontdoor ADMG: X -> M -> Y, X <-> Y
+        cg = CausalGraph(
+            [(1, 2), (2, 3)];
+            node_names = Dict(1 => :X, 2 => :M, 3 => :Y),
+        )
+        @test isempty(bidirected_edges(cg))
+        add_bidirected_edge!(cg, :Y, :X)
+        @test bidirected_edges(cg) == [(1, 3)]
+        add_bidirected_edge!(cg, :X, :Y) # duplicate ignored
+        @test bidirected_edges(cg) == [(1, 3)]
+        @test_throws ArgumentError add_bidirected_edge!(cg, :X, :X)
+        @test_throws ArgumentError add_bidirected_edge!(cg, :X, :missing_node)
+
+        res_fd = identify(cg, :X, :Y)
+        @test res_fd.identifiable === true
+        @test res_fd.strategy === :shpitser_pearl_id
+        @test res_fd.identification_status === :identified
+        @test identify(cg, TotalEffectQuery(:X, :Y)).strategy === :shpitser_pearl_id
+        @test is_identifiable(cg, :X, :Y) === true
+        @test c_components(cg) == [[1, 3], [2]]
+
+        # Bow graph: X -> Y, X <-> Y (non-identifiable)
+        cg_bow = CausalGraph(
+            [(1, 2)];
+            node_names = Dict(1 => :X, 2 => :Y),
+            bidirected = [(:X, :Y)],
+        )
+        res_bow = identify(cg_bow, :X, :Y)
+        @test res_bow.identifiable === false
+        @test res_bow.strategy === :shpitser_pearl_id
+        @test res_bow.identification_status === :proved_nonidentifiable
+
+        # Without bidirected edges, identify(cg, :X, :Y) uses backdoor
+        cg_bd = CausalGraph(
+            [(1, 2), (1, 3), (2, 3)];
+            node_names = Dict(1 => :W, 2 => :X, 3 => :Y),
+        )
+        res_bd = identify(cg_bd, :X, :Y)
+        @test res_bd.identifiable === true
+        @test res_bd.strategy === :backdoor
+        @test res_bd.adjustment == [:W]
+    end
 end

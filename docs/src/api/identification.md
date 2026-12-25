@@ -102,6 +102,14 @@ inclusion-minimal. See the [adjustment guide](../adjustment.md) for the
 identification argument and the [worked tutorial](../tutorial-adjustment.md)
 for an example of interpreting the certificate.
 
+On a [`CausalGraph`](@ref) with bidirected `↔` edges added via
+[`add_bidirected_edge!`](@ref), `identify(cg, ...)` automatically routes to
+[`shpitser_pearl_id`](@ref) instead of backdoor search. For temporal models,
+[`certify_selection`](@ref) and [`find_selection_adjustment`](@ref) also
+dispatch directly on [`TemporalUnrolling`](@ref), resolving `(Symbol, Int)`
+tuples, `Symbol` labels, `SelectionSpec`, and `MissingnessSpec` (in
+`certify_selection`).
+
 ```@docs
 CausalQuery
 TotalEffectQuery

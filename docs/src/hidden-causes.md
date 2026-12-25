@@ -39,8 +39,12 @@ change the question.
 
 Use `is_identifiable` to screen graphs without constructing or printing
 formulas. Use `identify_formula` to inspect the derivation's result.
-A `PathGraph` must have an acyclic directed part for these methods. For
-feedback and path-level interventions see [Path-level reasoning](path-calculus.md).
+A `PathGraph` must have an acyclic directed part for these methods. A
+[`CausalGraph`](@ref) can also carry native bidirected `↔` edges via
+[`add_bidirected_edge!`](@ref) and [`bidirected_edges`](@ref), and
+`identify(::CausalGraph, ...)` automatically routes to `shpitser_pearl_id` when
+bidirected edges are present. For feedback and path-level interventions see
+[Path-level reasoning](path-calculus.md).
 
 ```@docs
 is_identifiable

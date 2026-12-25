@@ -197,6 +197,9 @@ end
 c_components(pg::PathGraph; subset = 1:nv(pg.directed)) =
     c_components(pg.directed, pg.bidirected; subset = subset)
 
+c_components(cg::CausalGraph; subset = 1:nv(cg)) =
+    c_components(cg.graph, bidirected_edges(cg); subset = subset)
+
 function _c_components_sorted(
     norm_bidir::Vector{Tuple{Int, Int}},
     subset::Vector{Int},
@@ -777,12 +780,16 @@ end
 shpitser_pearl_id(g::AbstractGraph, X, Y; node_names = nothing)::IDResult =
     shpitser_pearl_id(g, Tuple{Int, Int}[], X, Y; node_names = node_names)
 
+shpitser_pearl_id(cg::CausalGraph, X, Y; node_names = nothing)::IDResult =
+    shpitser_pearl_id(cg.graph, bidirected_edges(cg), X, Y; node_names = _resolve_node_names(cg, node_names))
+
 shpitser_pearl_id(pg::PathGraph, X, Y)::IDResult =
     shpitser_pearl_id(pg.directed, pg.bidirected, X, Y; node_names = pg.labels)
 
 """
     identify_formula(g, bidirected, X, Y; node_names=nothing) -> IDResult
     identify_formula(g, X, Y; node_names=nothing) -> IDResult
+    identify_formula(cg::CausalGraph, X, Y; node_names=nothing) -> IDResult
     identify_formula(pg::PathGraph, X, Y) -> IDResult
 
 Alias for [`shpitser_pearl_id`](@ref), returning an [`IDResult`](@ref) with the
@@ -794,12 +801,16 @@ identify_formula(g::AbstractGraph, bidirected, X, Y; node_names = nothing)::IDRe
 identify_formula(g::AbstractGraph, X, Y; node_names = nothing)::IDResult =
     shpitser_pearl_id(g, Tuple{Int, Int}[], X, Y; node_names = node_names)
 
+identify_formula(cg::CausalGraph, X, Y; node_names = nothing)::IDResult =
+    shpitser_pearl_id(cg, X, Y; node_names = node_names)
+
 identify_formula(pg::PathGraph, X, Y)::IDResult =
     shpitser_pearl_id(pg, X, Y)
 
 """
     is_identifiable(g, bidirected, X, Y; node_names=nothing) -> Bool
     is_identifiable(g, X, Y; node_names=nothing) -> Bool
+    is_identifiable(cg::CausalGraph, X, Y; node_names=nothing) -> Bool
     is_identifiable(pg::PathGraph, X, Y) -> Bool
 
 Return `true` iff ``P_x(y)`` is nonparametrically identifiable in `(g, bidirected)`
@@ -814,6 +825,9 @@ end
 
 is_identifiable(g::AbstractGraph, X, Y; node_names = nothing)::Bool =
     is_identifiable(g, (), X, Y; node_names)
+
+is_identifiable(cg::CausalGraph, X, Y; node_names = nothing)::Bool =
+    is_identifiable(cg.graph, bidirected_edges(cg), X, Y; node_names = _resolve_node_names(cg, node_names))
 
 is_identifiable(pg::PathGraph, X, Y)::Bool =
     is_identifiable(pg.directed, pg.bidirected, X, Y; node_names = pg.labels)
@@ -868,6 +882,44 @@ end
 
 identify(pg::PathGraph, query::TotalEffectQuery; missingness = nothing) =
     identify(pg.directed, pg.bidirected, query; node_names = pg.labels, missingness = missingness)
+
+"""
+    identify(cg::CausalGraph, query::TotalEffectQuery; node_names=nothing, missingness=nothing) -> IdentificationResult
+    identify(cg::CausalGraph, treatment::Symbol, outcome::Symbol; node_names=nothing, missingness=nothing) -> IdentificationResult
+
+Identify the total causal effect of `treatment` on `outcome` on a
+[`CausalGraph`](@ref). Automatically routes to [`shpitser_pearl_id`](@ref)
+when `!isempty(bidirected_edges(cg))`, and falls back to backdoor
+identification otherwise.
+"""
+function identify(
+    cg::CausalGraph,
+    query::TotalEffectQuery;
+    node_names = nothing,
+    missingness = nothing,
+)
+    bidir = bidirected_edges(cg)
+    names = _resolve_node_names(cg, node_names)
+    if !isempty(bidir)
+        return identify(cg.graph, bidir, query; node_names = names, missingness = missingness)
+    end
+    return _identify_backdoor(cg, query; node_names = names, missingness = missingness)
+end
+
+function identify(
+    cg::CausalGraph,
+    treatment::Symbol,
+    outcome::Symbol;
+    node_names = nothing,
+    missingness = nothing,
+)
+    return identify(
+        cg,
+        TotalEffectQuery(treatment, outcome);
+        node_names = node_names,
+        missingness = missingness,
+    )
+end
 
 export IDFormula, IDOne, IDProbability, IDProduct, IDSum, IDRatio, IDResult
 export c_components, format_id_formula, shpitser_pearl_id, identify_formula, is_identifiable

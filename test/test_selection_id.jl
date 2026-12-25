@@ -179,4 +179,63 @@ using Test
         id_res = identify(g, TotalEffectQuery(:A, :Y); node_names = names, missingness = miss_w)
         @test id_res.missingness.identifiable === true
     end
+
+    @testset "TemporalUnrolling selection recoverability" begin
+        spec = TemporalDAGSpec(
+            nodes = [
+                TemporalNodeSpec(:G; temporal_support = GlobalSupport()),
+                TemporalNodeSpec(:E; temporal_support = FromOnsetSupport(1)),
+                TemporalNodeSpec(:W),
+                TemporalNodeSpec(:A),
+                TemporalNodeSpec(:Y),
+                TemporalNodeSpec(:S),
+            ],
+            edges = [
+                (:G, :W, 0),
+                (:G, :S, 0),
+                (:E, :S, 0),
+                (:W, :A, 0),
+                (:W, :Y, 0),
+                (:W, :S, 0),
+                (:A, :Y, 0),
+                (:A, :S, 0),
+                (:W, :W, 1),
+                (:Y, :Y, 1),
+            ],
+        )
+        u = unroll_temporal_dag(spec, 2)
+
+        # Open paths through W[1] and G -> W[0] -> Y[0] -> Y[1]
+        biased = certify_selection(u, (:A, 1), (:Y, 1), (:S, 1))
+        @test biased.recoverable === false
+        @test biased.status === :selection_biased
+        @test biased.selection_nodes == [Symbol("S[1]")]
+
+        # Adjusting for enduring :G and pointwise (:W, 1) recovers the effect
+        rec = certify_selection(u, (:A, 1), (:Y, 1), (:S, 1); adjustment = [:G, (:W, 1)])
+        @test rec.recoverable === true
+        @test rec.status === :recoverable_adjusted
+        @test Set(rec.adjustment_set) == Set([:G, Symbol("W[1]")])
+
+        # Symbol labels and SelectionSpec work interchangeably
+        rec_sym = certify_selection(
+            u, Symbol("A[1]"), Symbol("Y[1]"), SelectionSpec(Symbol("S[1]"));
+            adjustment = [:G, Symbol("W[1]")],
+        )
+        @test rec_sym.recoverable === true
+        @test rec_sym.status === :recoverable_adjusted
+
+        # Enduring node addressed as (Symbol, Int) when active vs before onset
+        @test certify_selection(u, (:E, 1), (:Y, 1), (:S, 1)).status === :selection_biased
+        @test certify_selection(u, (:E, 0), (:Y, 1), (:S, 1)).status === :missing_nodes
+
+        found = find_selection_adjustment(u, (:A, 1), (:Y, 1), (:S, 1))
+        @test found !== nothing
+        @test Symbol("W[1]") in found
+        @test certify_selection(u, (:A, 1), (:Y, 1), (:S, 1); adjustment = found).recoverable === true
+
+        # Forbidding W[1] leaves no valid joint adjustment set
+        @test find_selection_adjustment(u, (:A, 1), (:Y, 1), (:S, 1); forbidden = [(:W, 1)]) === nothing
+        @test find_selection_adjustment(u, (:E, 0), (:Y, 1), (:S, 1)) === nothing
+    end
 end

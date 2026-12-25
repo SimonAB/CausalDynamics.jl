@@ -228,7 +228,7 @@ curvature-corrected, quadrature, and simulation propagation:
   available, and falls back to linear propagation via `jacobian` when `u` has
   `:analytic` covariance, `retain=false`, or `:influence` rows. Supply `point`
   to override the propagated point estimate explicitly.
-- `:monte_carlo` either transforms retained `:draws` or `:bootstrap` rows
+- `:monte_carlo` (alias `:mc`) either transforms retained `:draws` or `:bootstrap` rows
   directly through `f` (using the transformed draw mean for `:draws` and
   `f(u.estimate)` for `:bootstrap`), or, when `relative_mcse` is supplied,
   runs an explicit budgeted Monte Carlo simulation. Budgeted propagation draws

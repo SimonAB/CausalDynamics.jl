@@ -364,7 +364,7 @@ Apply a vector-to-scalar or vector-to-vector map to `u::JointUncertainty`:
 - `:unscented`: scaled unscented sigma-point propagation on Gaussian `(u.estimate, u.covariance)`.
 - `:quadrature`: tensor-product probabilist's Gauss–Hermite quadrature (`order`, `max_dim`).
 - `:linear`: exact row propagation for retained `:draws`/`:bootstrap`, else `J C J'`.
-- `:monte_carlo`: propagates retained `:draws`/`:bootstrap` rows, or when
+- `:monte_carlo` (alias `:mc`): propagates retained `:draws`/`:bootstrap` rows, or when
   `relative_mcse` is supplied, runs an explicit budgeted Monte Carlo simulation
   recording `achieved_relative_mcse`, `n_draws`, and `budget_exhausted`.
 """
@@ -379,6 +379,7 @@ function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:d
                                max_draws::Int=100_000,
                                rng::AbstractRNG=Random.default_rng(),
                                sampler=nothing)
+    method = method === :mc ? :monte_carlo : method
     m = u.metadata
     method in (:delta, :second_order, :unscented, :quadrature, :monte_carlo, :linear) ||
         throw(ArgumentError("unsupported propagation method :$method"))
