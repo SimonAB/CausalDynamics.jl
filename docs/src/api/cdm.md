@@ -48,6 +48,8 @@ simulate
 counterfactual
 GComputationResult
 g_computation
+CounterfactualTrajectoryRollout
+simulate_counterfactual_trajectories
 ```
 
 ## Minimal example

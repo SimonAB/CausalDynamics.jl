@@ -5,6 +5,12 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.10.8] - 2026-12-26
+
+### Added
+
+- Generic counterfactual trajectory rollout bridge (`src/cdm/trajectory_rollout.jl`): `CounterfactualTrajectoryRollout` and `simulate_counterfactual_trajectories`, rolling fitted or parametric transition models forward over discrete steps ``k = 0, \dots, T`` under shared parameter and exogenous draws across interventions, returning `JointUncertainty` trajectories (with retained `:draws` rows and shared `context.pairing`) and cross-arm contrasts (#39).
+
 ## [0.10.7] - 2026-12-25
 
 ### Added

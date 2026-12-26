@@ -13,8 +13,8 @@
         "Linux",
         "macOS"
     ],
-    "version": "0.10.7",
-    "dateModified": "2026-12-25",
+    "version": "0.10.8",
+    "dateModified": "2026-12-26",
     "identifier": "https://doi.org/10.5281/zenodo.21703325",
     "license": "https://spdx.org/licenses/MIT",
     "author": [
