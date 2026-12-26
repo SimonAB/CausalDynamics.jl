@@ -79,12 +79,12 @@ macro scm(block)
 end
 
 function _scm_assignment(statement)
-    if Meta.isexpr(statement, :(:=), 2)
+    if Meta.isexpr(statement, :(:=), 2) || Meta.isexpr(statement, :≔, 2)
         lhs, rhs = statement.args
         lhs isa Symbol || throw(ArgumentError("@scm left-hand sides must be bare variable names."))
         return lhs, Base.remove_linenums!(rhs)
     end
-    throw(ArgumentError("@scm statements must look like `X := parents… + u` (use :=, not =)."))
+    throw(ArgumentError("@scm statements must look like `X := parents… + u` or `X ≔ parents… + u` (use := or ≔, not =)."))
 end
 
 function _collect_bound_names!(

@@ -68,6 +68,7 @@ include("test_iee.jl")
 include("test_ode_parents.jl")
 include("test_boosted_control_functions.jl")
 include("test_trajectory_rollout.jl")
+include("test_math_notation.jl")
 # Load DAGMakie last so its overlapping path exports do not shadow CausalDynamics in earlier tests.
 include("test_utils.jl")
 if all(name -> !isnothing(Base.find_package(name)), ("DAGMakie", "CairoMakie"))
