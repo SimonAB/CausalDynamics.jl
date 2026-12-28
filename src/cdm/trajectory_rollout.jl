@@ -7,7 +7,7 @@ export CounterfactualTrajectoryRollout, simulate_counterfactual_trajectories
     CounterfactualTrajectoryRollout
 
 Result of [`simulate_counterfactual_trajectories`](@ref), storing posterior
-trajectory summaries and shared-exogenous cross-arm contrasts across discrete
+trajectory summaries and paired cross-arm contrasts across discrete
 steps ``k = 0, 1, \\dots, T``.
 
 # Fields
@@ -21,7 +21,7 @@ steps ``k = 0, 1, \\dots, T``.
   `JointUncertainty` (with retained `:draws` rows and shared `context.pairing`,
   directly compatible with `CausalWorkbench.workbench_trajectory_bands`).
 - `contrasts::Dict{Symbol, JointUncertainty}`: cross-arm trajectory contrasts
-  (`arm - reference`) evaluated on shared parameter and exogenous draws.
+  (`arm - reference`) evaluated on shared parameter draws and replayed step seeds.
 - `summary::NamedTuple`: per-arm and contrast means, SDs, interval bounds, and
   directional probabilities `prob_lt` / `prob_gt` at each step ``k``.
 - `metadata::NamedTuple`: rollout metadata.
@@ -83,16 +83,18 @@ in `interventions`.
 For each draw ``s = 1, \\dots, S``:
 1. `θ = param_sampler(rng)` samples global/cluster model parameters once,
    shared across all interventions.
-2. A shared exogenous seed is drawn from `rng` so every intervention arm
-   receives identical coupled exogenous draws (`Random.Xoshiro(exog_seed)`) at
-   every step ``k = 1, \\dots, T``.
+2. At each visit, all arms start a fresh RNG from the same visit-specific
+   seed. Extra draws in one arm cannot shift later visits. Within a visit,
+   callbacks must consume innovations in the same unit and mechanism order
+   to couple them. Generic callbacks record only seed replay.
 3. Starting from `copy(baseline_state)` at ``k = 0``, `state = step_fn(state, arm_value, θ, k, arm_rng)`
    advances the state and `summary_fn(state)` records the scalar trajectory
    summary at each step.
 
 Returns a [`CounterfactualTrajectoryRollout`](@ref) whose `trajectories` and
 `contrasts` are `JointUncertainty` objects with retained `:draws` rows and
-aligned `context.pairing`.
+a shared `context.draw_batch` unique to this call. The `pairing` symbol labels
+the design. Reusing an RNG seed reproduces values and creates a distinct batch.
 """
 function simulate_counterfactual_trajectories(
     param_sampler::Function,
@@ -107,6 +109,7 @@ function simulate_counterfactual_trajectories(
     rng::AbstractRNG = Random.default_rng(),
     pairing::Symbol = :shared_exogenous_rollout,
     context::NamedTuple = NamedTuple(),
+    _innovation_schedule::Symbol = :step_seed_replay,
 )
     T = Int(horizon)
     T >= 1 || throw(ArgumentError("horizon must be >= 1; got $horizon"))
@@ -131,23 +134,27 @@ function simulate_counterfactual_trajectories(
         lbl => Matrix{Float64}(undef, S, n_steps) for lbl in arm_labels
     )
 
+    visit_seeds = Vector{UInt64}(undef, T)
     for s in 1:S
         θ = param_sampler(rng)
-        exog_seed = rand(rng, UInt64)
+        rand!(rng, visit_seeds)
         for (lbl, arm_val) in arm_pairs
-            arm_rng = Random.Xoshiro(exog_seed)
             state = deepcopy(baseline_state)
             raw_draws[lbl][s, 1] = Float64(summary_fn(state))
             for k in 1:T
+                arm_rng = Random.Xoshiro(visit_seeds[k])
                 state = step_fn(state, arm_val, θ, k, arm_rng)
                 raw_draws[lbl][s, k + 1] = Float64(summary_fn(state))
             end
         end
     end
 
+    # Independent of the simulation RNG, even on exact seed replay.
+    draw_batch = rand(Random.RandomDevice(), UInt128)
     base_ctx = merge(
         (population = :cohort, unit = :trajectory, conditioning = :posterior_rollout, pairing = pairing),
         context,
+        (; pairing, draw_batch, innovation_schedule = _innovation_schedule),
     )
 
     α = (1.0 - lvl) / 2.0
@@ -230,7 +237,9 @@ function simulate_counterfactual_trajectories(
     metadata = (;
         pairing = pairing,
         shared_parameters = true,
-        shared_exogenous_draws = true,
+        draw_batch = draw_batch,
+        innovation_schedule = _innovation_schedule,
+        shared_exogenous_draws = _innovation_schedule === :unit_mechanism,
         n_interventions = length(arm_labels),
     )
     return CounterfactualTrajectoryRollout(

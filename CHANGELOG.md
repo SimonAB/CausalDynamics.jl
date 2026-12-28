@@ -5,6 +5,11 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — 0.10.9
+
+- Use m-separation for mixed graphs and expand bidirected confounding before selection surgery. Propagate reachability in reverse topological order.
+- Retain the estimator's centring convention for joint influences. Distinguish trajectory batches and replay visit-specific seeds across intervention arms.
+
 ## [0.10.8] - 2026-12-26
 
 ### Added

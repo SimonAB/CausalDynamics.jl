@@ -143,6 +143,28 @@ using Test
         @test certify_selection(g_plain, nothing, :A, :Y, [:S]).status === :missing_nodes
     end
 
+    @testset "Projected mixed selection graph retains latent dependence" begin
+        # U -> S and U -> Y projects to S <-> Y. Surgery on A must not erase
+        # this common cause merely because U is no longer represented.
+        projected = CausalGraph(
+            [(1, 2), (1, 3)];
+            node_names = Dict(1 => :A, 2 => :Y, 3 => :S),
+            bidirected = [(:Y, :S)],
+        )
+        @test !((:S ⫫ :Y)(projected))
+        @test certify_selection(projected, :A, :Y, [:S]).status === :selection_biased
+        @test find_selection_adjustment(projected, :A, :Y, [:S]) === nothing
+
+        # An arc into treatment is likewise retained as a latent parent when
+        # incoming directed arrows to treatment are removed.
+        into_treatment = CausalGraph(
+            [(1, 2), (1, 3)];
+            node_names = Dict(1 => :A, 2 => :Y, 3 => :S),
+            bidirected = [(:A, :Y)],
+        )
+        @test certify_selection(into_treatment, :A, :Y, [:S]).status === :recoverable_unadjusted
+    end
+
     @testset "Integration with MissingnessSpec / certify_missingness" begin
         g = DiGraph(4)
         add_edge!(g, 1, 2)  # A -> Y

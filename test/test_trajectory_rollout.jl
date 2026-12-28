@@ -36,3 +36,25 @@ using Statistics
     v_diff = diag(joint_covariance(roll.contrasts[:treated_vs_control]))[end]
     @test v_diff < v_ctrl + v_trt
 end
+
+@testset "Visit replay and draw provenance" begin
+    function replay()
+        simulate_counterfactual_trajectories(identity, [0.0], (a = false, b = true);
+            horizon = 2, n_draws = 32, rng = StableRNG(7),
+            context = (draw_batch = :ignored,),
+            step_fn = function (_, arm, θ, k, rng)
+                arm && k == 1 && rand(rng)
+                return [randn(rng)]
+            end)
+    end
+    first_run, second_run = replay(), replay()
+    a, b = first_run.trajectories[:a], first_run.trajectories[:b]
+    @test a.rows[:, 2] != b.rows[:, 2]
+    @test a.rows[:, 3] == b.rows[:, 3]
+    @test a.rows == second_run.trajectories[:a].rows
+    @test !first_run.metadata.shared_exogenous_draws
+    @test first_run.metadata.innovation_schedule === :step_seed_replay
+    @test a.metadata.context.draw_batch == b.metadata.context.draw_batch ==
+        first_run.contrasts[:b_vs_a].metadata.context.draw_batch
+    @test first_run.metadata.draw_batch != second_run.metadata.draw_batch
+end

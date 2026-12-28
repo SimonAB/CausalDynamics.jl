@@ -19,21 +19,31 @@ Sparse-matrix DAG reduction operators:
 """
     _boolean_closure(A::SparseMatrixCSC{Bool, Int}) -> SparseMatrixCSC{Bool, Int}
 
-Compute the exact sparse Boolean reachability matrix
-``T = \\operatorname{bool}((I - A)^{-1}) = \\operatorname{bool}(\\sum_{r=0}^{n-1} A^r)``
-via sparse Boolean fixed-point iteration `T_new = map(!iszero, T + A * T)`,
-terminating once `nnz(T_new) == nnz(T)`.
+Compute the exact sparse Boolean reachability matrix including the diagonal.
+For a DAG, reverse topological propagation unions each node's descendants into
+its parents, avoiding repeated sparse matrix products on long chains.
 """
 function _boolean_closure(A::SparseMatrixCSC{Bool, Int})::SparseMatrixCSC{Bool, Int}
     n = size(A, 1)
     size(A, 2) == n || throw(DimensionMismatch("Adjacency matrix must be square, got $(size(A))"))
-    T = sparse(1:n, 1:n, trues(n), n, n)
-    n == 0 && return T
-    while true
-        T_new = dropzeros!(map(!iszero, T + A * T))
-        nnz(T_new) == nnz(T) && return T_new
-        T = T_new
+    closure = [BitSet((i,)) for i in 1:n]
+    n == 0 && return spzeros(Bool, 0, 0)
+    graph = SimpleDiGraph(A)
+    is_dag(graph) || throw(ArgumentError("Boolean closure requires a DAG"))
+    for v in Iterators.reverse(topological_sort_by_dfs(graph))
+        for parent in inneighbors(graph, v)
+            union!(closure[parent], closure[v])
+        end
     end
+    rows = Int[]
+    cols = Int[]
+    sizehint!(rows, n + ne(graph))
+    sizehint!(cols, n + ne(graph))
+    for i in 1:n, j in closure[i]
+        push!(rows, i)
+        push!(cols, j)
+    end
+    return sparse(rows, cols, trues(length(rows)), n, n)
 end
 
 function _bool_sparse(M::AbstractMatrix)::SparseMatrixCSC{Bool, Int}

@@ -179,6 +179,12 @@ effect = contrast_uncertainty(u, (policy=1, control=-1))
 (effect.estimate, joint_covariance(effect))
 ```
 
+When an estimator defines an uncentred sandwich, pass `center=false` with
+`source=:influence`. For ``G`` independent rows the result is ``X^T X/[G(G-1)]``.
+Aggregate within each independent site and apply the estimator's scaling first.
+Linear contrasts preserve this choice. Combining estimates requires compatible
+centring and matching identifiers in addition to the same sampling unit.
+
 For a bootstrap supply the original estimate and one paired refit per row.
 The covariance is the sample covariance of refits, without a second division
 by the number of replicates. For posterior simulation use equal-weight draws.

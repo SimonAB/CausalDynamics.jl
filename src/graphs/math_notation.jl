@@ -8,7 +8,7 @@ all ASCII APIs canonical:
 - `:W → :A` (`\\to`): directed edge specification (`DirectedEdgeSpec`)
 - `:A ↔ :Y` (`\\leftrightarrow`): bidirected confounding edge (`BidirectedEdgeSpec`)
 - `CausalGraph([:W, :A, :Y], [:W → :A, :W → :Y, :A → :Y, :A ↔ :Y])`
-- `⫫(g, x, y, z)` (`\\upvDash`): alias for `d_separated`
+- `⫫(g, x, y, z)` (`\\upvDash`): m-separation on mixed causal graphs, d-separation on DAGs
 - `((:Y ⫫ :S) | [:A, :Z])(cg)`: callable conditional-independence predicate
 """
 
@@ -82,7 +82,8 @@ end
 
 Dawid-style conditional independence statement `x ⫫ y | z`, constructible via
 `(:X ⫫ :Y)` and conditioned via `(:X ⫫ :Y) | :Z` or `(:X ⫫ :Y) | [:Z1, :Z2]`.
-Callable on a `CausalGraph` or `Graphs.AbstractGraph` to evaluate d-separation.
+Callable on a `CausalGraph` to evaluate m-separation (including bidirected
+latent-confounding edges), or on a directed graph to evaluate d-separation.
 """
 struct IndependenceStatement
     x::Symbol
@@ -116,7 +117,7 @@ function _cg_symbol_to_int(cg::CausalGraph)
     return m
 end
 
-"""Evaluate d-separation on a named `CausalGraph` using `Symbol` node names."""
+"""Evaluate m-separation on a named `CausalGraph` using `Symbol` node names."""
 function ⫫(cg::CausalGraph, x::Symbol, y::Symbol, z::AbstractVector{Symbol} = Symbol[])
     m = _cg_symbol_to_int(cg)
     haskey(m, x) || throw(ArgumentError("Unknown node :$x in CausalGraph"))
@@ -125,12 +126,15 @@ function ⫫(cg::CausalGraph, x::Symbol, y::Symbol, z::AbstractVector{Symbol} = 
         haskey(m, zi) ? m[zi] : throw(ArgumentError("Unknown node :$zi in CausalGraph"))
         for zi in z
     ]
-    return d_separated(cg.graph, m[x], m[y], z_idx)
+    return m_separated(cg.graph, bidirected_edges(cg), m[x], m[y], z_idx)
 end
 
 ⫫(cg::CausalGraph, x::Symbol, y::Symbol, z::Symbol) = ⫫(cg, x, y, Symbol[z])
 
-"""Alias for [`d_separated`](@ref) on any graph / SCM."""
+"""Use [`m_separated`](@ref) for indexed nodes of a mixed causal graph."""
+⫫(cg::CausalGraph, x, y, z = Int[]) = m_separated(cg.graph, bidirected_edges(cg), x, y, z)
+
+"""Use [`d_separated`](@ref) for ordinary directed graphs and SCMs."""
 ⫫(g, x, y, z = Int[]; kwargs...) = d_separated(g, x, y, z; kwargs...)
 
 (stmt::IndependenceStatement)(cg::CausalGraph) = ⫫(cg, stmt.x, stmt.y, stmt.z)

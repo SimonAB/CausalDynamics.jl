@@ -11,6 +11,29 @@ Names also exported by DAGMakie (`find_backdoor_paths`, `find_directed_paths`,
 `is_dag`) are written fully qualified so the docs build resolves them
 unambiguously when the plotting extension is loaded.
 
+## Symbolic graph notation
+
+A bidirected edge can represent dependence induced by an unmeasured common
+cause. On a `CausalGraph`, both named and indexed independence queries use
+m-separation. For example, after projecting out a shared cause of recapture
+and burden, the two variables remain associated in the graph.
+
+```@example mixed_notation
+using CausalDynamics
+g = CausalGraph([:capture, :burden], [:capture ↔ :burden])
+@assert !(:capture ⫫ :burden)(g)
+@assert !⫫(g, 1, 2)
+```
+
+```@docs
+DirectedEdgeSpec
+BidirectedEdgeSpec
+IndependenceStatement
+CausalDynamics.:→
+CausalDynamics.:↔
+CausalDynamics.:⫫
+```
+
 ## Paths and ancestry
 
 ```@docs

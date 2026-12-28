@@ -111,13 +111,16 @@ end
 """
     joint_uncertainty(labels, estimate; kind, context, covariance=nothing, rows=nothing,
                       ids=nothing, source=:analytic, retain=false, iid=false,
-                      status=:available, diagnostics=(;))
+                      center=true, status=:available, diagnostics=(;))
 
 Describe a vector in one population under one conditioning and sampling design.
 Supply either its analytical covariance or a matrix with one joint realisation
 per row. Use realisations from equal-weight draws (`:draws`), paired bootstrap
 replicates (`:bootstrap`) or unscaled independent-unit influences (`:influence`).
 For draws, pass `nothing` as the estimate to use the sample mean.
+For an estimator defined by an uncentred sandwich, `center=false` preserves
+the supplied influence cross-product divided by `n * (n - 1)`. The caller
+must incorporate any design-specific scaling into the rows.
 
 The required named tuple `context` records `population`, `conditioning` and
 `unit`. Supply one unique row ID per joint row, or a matching ID matrix for
@@ -127,7 +130,7 @@ retains its status without manufacturing a covariance.
 """
 function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
         covariance=nothing, rows=nothing, ids=nothing, source::Symbol=:analytic,
-        retain::Bool=false, iid::Bool=false, status::Symbol=:available,
+        retain::Bool=false, iid::Bool=false, center::Bool=true, status::Symbol=:available,
         diagnostics::NamedTuple=(;))
     names = collect(Symbol, labels)
     p = length(names)
@@ -141,7 +144,8 @@ function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
         throw(ArgumentError("bootstrap and influence rows describe sampling variance"))
     iid && source !== :draws && throw(ArgumentError("iid is for independent draws only"))
     n = isnothing(rows) ? 0 : size(rows, 1)
-    meta = (; kind, context, source, iid, n, diagnostics)
+    center || source === :influence || throw(ArgumentError("center=false requires influence rows"))
+    meta = (; kind, context, source, iid, n, diagnostics, center)
     if isnothing(estimate)
         source === :draws && rows isa AbstractMatrix && n >= 2 ||
             throw(ArgumentError("point estimate required"))
@@ -176,9 +180,12 @@ function joint_uncertainty(labels, estimate; kind::Symbol, context::NamedTuple,
         all(id -> !ismissing(id) && !isnothing(id), ids) ||
         throw(ArgumentError("unique aligned row IDs required"))
     X = Matrix(_joint_values(rows, "rows"))
-    shift = X[1:1, :]
-    Y = X .- shift
-    centered = Y .- mean(Y; dims=1)
+    centered = if center
+        Y = X .- X[1:1, :]
+        Y .- mean(Y; dims=1)
+    else
+        X
+    end
     scale = source === :influence ? sqrt(n * (n - 1.0)) : sqrt(n - 1.0)
     F = centered ./ scale
     all(col -> isfinite(sum(abs2, col)), eachcol(F)) || throw(ArgumentError("variance overflow"))
@@ -516,7 +523,7 @@ function propagate_uncertainty(f, u::JointUncertainty; labels, method::Symbol=:d
     est = isnothing(point) ? _joint_output(f(u.estimate)) : _joint_output(point)
     if m.source === :influence && !isnothing(u.rows)
         return joint_uncertainty(labels, est; params..., source=:influence,
-            rows=u.rows * J', ids=u.ids, retain=true)
+            rows=u.rows * J', ids=u.ids, retain=true, center=get(m, :center, true))
     end
     C = u.covariance
     Σ, tol = if C isa _GramCov
@@ -547,12 +554,14 @@ function joint_uncertainty(first::JointUncertainty, second::JointUncertainty,
     all(parts) do v
         v.status === :available && !isnothing(v.rows) && isequal(v.ids, first.ids) &&
             isequal(Dict(pairs(v.metadata.context)), m_context) && v.metadata.kind === m.kind &&
-            v.metadata.iid == m.iid && v.metadata.source === m.source
+            v.metadata.iid == m.iid && v.metadata.source === m.source &&
+            get(v.metadata, :center, true) == get(m, :center, true)
     end || throw(ArgumentError("incompatible analyses, unavailable rows or unaligned IDs"))
     return joint_uncertainty(vcat(map(v -> v.labels, parts)...),
         vcat(map(v -> v.estimate, parts)...); kind=m.kind, context=m.context,
         rows=hcat(map(v -> v.rows, parts)...), source=m.source, ids=first.ids,
-        retain=true, iid=m.iid, diagnostics=(; parents=map(v -> v.metadata.diagnostics, parts)))
+        retain=true, iid=m.iid, center=get(m, :center, true),
+        diagnostics=(; parents=map(v -> v.metadata.diagnostics, parts)))
 end
 
 # ---------------------------------------------------------------------------

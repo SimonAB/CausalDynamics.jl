@@ -246,3 +246,18 @@ using Test, CausalDynamics, LinearAlgebra, Random, Statistics
     ev = invalidate!(cache, :X) # invalidates :X -> :M -> :Y
     @test ev == 1 && isempty(cache.entries)
 end
+
+@testset "Uncentred sandwich survives contrasts and joint assembly" begin
+    ctx = (population=:cohort, unit=:site, conditioning=:baseline, pairing=:visit_batch)
+    opts = (; kind=:sampling, context=ctx, ids=[:a,:b,:c], source=:influence, retain=true)
+    X = [1. 3.; 2. 1.; 4. 6.]
+    a = joint_uncertainty([:t1], [1.]; opts..., rows=X[:,1:1], center=false)
+    b = joint_uncertainty([:t2], [2.]; opts..., rows=X[:,2:2], center=false)
+    both = joint_uncertainty(a,b)
+    @test Matrix(both.covariance) ≈ X' * X / 6
+    @test only(contrast_uncertainty(both, (t1=-1,t2=1)).covariance) ≈ sum(abs2, X[:,2] - X[:,1]) / 6
+    centered = joint_uncertainty([:t2], [2.]; opts..., rows=X[:,2:2])
+    @test_throws ArgumentError joint_uncertainty(a,centered)
+    @test_throws ArgumentError joint_uncertainty([:t1],[1.];kind=:posterior,context=ctx,
+        source=:draws, rows=X[:,1:1], ids=1:3, center=false)
+end

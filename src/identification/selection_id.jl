@@ -74,6 +74,25 @@ function _mutilate_incoming(g::AbstractGraph, target::Int)
     return mg
 end
 
+# Expand each MAG bidirected arc to its own latent common parent. Keep original
+# vertices at their indices so symbolic resolutions and adjustment candidates
+# continue to refer only to observed graph vertices.
+function _selection_dag(graph::AbstractGraph)
+    graph isa CausalGraph || return graph
+    arcs = bidirected_edges(graph)
+    isempty(arcs) && return graph.graph
+    expanded = Graphs.DiGraph(Graphs.nv(graph) + length(arcs))
+    for edge in Graphs.edges(graph.graph)
+        Graphs.add_edge!(expanded, Graphs.src(edge), Graphs.dst(edge))
+    end
+    for (i, (a, b)) in enumerate(arcs)
+        latent = Graphs.nv(graph) + i
+        Graphs.add_edge!(expanded, latent, a)
+        Graphs.add_edge!(expanded, latent, b)
+    end
+    return expanded
+end
+
 function _mutilate_outgoing(g::AbstractGraph, source::Int)
     mg = Graphs.DiGraph(Graphs.nv(g))
     for e in Graphs.edges(g)
@@ -212,7 +231,8 @@ function certify_selection(
         )
     end
 
-    mg = _mutilate_incoming(graph, A_idx)
+    expanded = _selection_dag(graph)
+    mg = _mutilate_incoming(expanded, A_idx)
     # Selection strictly equal to treatment A is conditionally independent of Y given A.
     S_check = Int[s for s in S_idx if s != A_idx]
     cond = Set{Int}(vcat([A_idx], Z_idx))
@@ -540,7 +560,7 @@ function find_selection_adjustment(
            !(v in desc_A)
     ]
 
-    found = _find_selection_adjustment_indices(graph, A_idx, Y_idx, S_idx, candidates)
+    found = _find_selection_adjustment_indices(_selection_dag(graph), A_idx, Y_idx, S_idx, candidates)
     found === nothing && return nothing
     return Symbol[names[v] for v in found]
 end

@@ -23,6 +23,9 @@ using Graphs
     end
 
     @testset "Dawid conditional independence (⫫)" begin
+        projected = CausalGraph([:S, :Y], [:S ↔ :Y])
+        @test !⫫(projected, 1, 2)
+        @test ⫫(projected, 1, 2) == (:S ⫫ :Y)(projected)
         # Fork: A ← W → Y
         cg_fork = CausalGraph([:W, :A, :Y], [:W → :A, :W → :Y])
         @test !(⫫(cg_fork, :A, :Y))

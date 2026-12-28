@@ -49,6 +49,10 @@ certificate = certify_selection(g, names, :A, :Y, SelectionSpec(:S);
 The search checks both backdoor adjustment and the package's selection
 criterion. The latter asks whether ``Y`` and ``S`` are d-separated given
 ``A,W`` in the intervention graph, where incoming arrows to ``A`` are removed.
+On a `CausalGraph` with bidirected edges, each arc is expanded to a distinct
+latent common parent before surgery, so projected mixed graphs retain their
+selection dependence. The symbolic adjustment candidates remain the represented
+vertices; latent parents introduced by expansion are never eligible adjustments.
 `certify_selection` checks this selection criterion for a supplied set; it is
 not a substitute for separately checking treatment confounding.
 

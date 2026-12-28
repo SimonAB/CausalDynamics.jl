@@ -23,6 +23,32 @@ using Test
         @test Td[1, 4] === true
         @test Td[2, 3] === false
         @test Td[4, 1] === false
+
+        # Long chain and branching DAG reachability agree with an independent
+        # breadth-first reference, including the closure diagonal.
+        n = 96
+        edges = [(i, i + 1) for i in 1:(n - 1)]
+        append!(edges, [(i, i + 3) for i in 1:(n - 3) if isodd(i)])
+        Ab = sparse(first.(edges), last.(edges), trues(length(edges)), n, n)
+        Tb = CausalDynamics._boolean_closure(Ab)
+        gb = SimpleDiGraph(Ab)
+        for source in 1:n
+            seen = falses(n)
+            seen[source] = true
+            queue = [source]
+            head = 1
+            while head <= length(queue)
+                v = queue[head]
+                head += 1
+                for child in outneighbors(gb, v)
+                    if !seen[child]
+                        seen[child] = true
+                        push!(queue, child)
+                    end
+                end
+            end
+            @test all(Tb[source, target] == seen[target] for target in 1:n)
+        end
     end
 
     @testset "Verma–Pearl latent_project primitives" begin
