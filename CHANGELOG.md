@@ -5,7 +5,13 @@ All notable changes to CausalDynamics.jl will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — 0.10.9
+## [0.10.10] - 2026-12-30
+
+### Changed
+
+- Bind `treatment::Union{Nothing, Symbol}` and `outcome::Union{Nothing, Symbol}` onto `SelectionCertificate` (populated by `certify_selection`, with a backward-compatible 6-argument constructor) so downstream planners verify query agreement before estimation.
+
+## [0.10.9] - 2026-12-30
 
 - Support GraphPPL 5 with RxInfer 6.4 alongside the earlier GraphPPL 4 integration.
 - Use m-separation for mixed graphs and expand bidirected confounding before selection surgery. Propagate reachability in reverse topological order.

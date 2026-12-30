@@ -54,6 +54,8 @@ under conditioning on sample-selection nodes ``S``.
 - `adjustment_set::Vector{Symbol}`: evaluated covariate adjustment set
 - `open_selection_paths::Bool`: whether open selection paths remain
 - `note::String`: diagnostic summary
+- `treatment::Union{Nothing, Symbol}`: treatment variable certified (bound automatically by `certify_selection`)
+- `outcome::Union{Nothing, Symbol}`: outcome variable certified (bound automatically by `certify_selection`)
 """
 struct SelectionCertificate <: AbstractCausalCertificate
     recoverable::Bool
@@ -62,7 +64,23 @@ struct SelectionCertificate <: AbstractCausalCertificate
     adjustment_set::Vector{Symbol}
     open_selection_paths::Bool
     note::String
+    treatment::Union{Nothing, Symbol}
+    outcome::Union{Nothing, Symbol}
 end
+
+SelectionCertificate(
+    recoverable::Bool,
+    status::Symbol,
+    selection_nodes::Vector{Symbol},
+    adjustment_set::Vector{Symbol},
+    open_selection_paths::Bool,
+    note::String;
+    treatment::Union{Nothing, Symbol} = nothing,
+    outcome::Union{Nothing, Symbol} = nothing,
+) = SelectionCertificate(
+    recoverable, status, selection_nodes, adjustment_set, open_selection_paths, note,
+    treatment, outcome,
+)
 
 function _mutilate_incoming(g::AbstractGraph, target::Int)
     mg = Graphs.DiGraph(Graphs.nv(g))
@@ -182,7 +200,8 @@ function certify_selection(
             sel_syms,
             adj_syms,
             true,
-            "Outcome :$outcome is a selection node; outcome-dependent selection is unrecoverable.",
+            "Outcome :$outcome is a selection node; outcome-dependent selection is unrecoverable.";
+            treatment, outcome,
         )
     end
 
@@ -195,7 +214,8 @@ function certify_selection(
             sel_syms,
             adj_syms,
             true,
-            "Adjustment set contains descendant(s) of treatment :$treatment ($(join(string.(bad_desc), ", "))); post-treatment conditioning is invalid.",
+            "Adjustment set contains descendant(s) of treatment :$treatment ($(join(string.(bad_desc), ", "))); post-treatment conditioning is invalid.";
+            treatment, outcome,
         )
     end
 
@@ -206,7 +226,8 @@ function certify_selection(
             sel_syms,
             adj_syms,
             true,
-            "Adjustment set must not contain treatment, outcome, or selection nodes.",
+            "Adjustment set must not contain treatment, outcome, or selection nodes.";
+            treatment, outcome,
         )
     end
 
@@ -218,7 +239,8 @@ function certify_selection(
                 sel_syms,
                 Symbol[],
                 false,
-                "No selection nodes specified; selection is trivially recoverable without adjustment.",
+                "No selection nodes specified; selection is trivially recoverable without adjustment.";
+                treatment, outcome,
             )
         end
         return SelectionCertificate(
@@ -227,7 +249,8 @@ function certify_selection(
             sel_syms,
             adj_syms,
             false,
-            "No selection nodes specified; selection is recoverable with covariate adjustment.",
+            "No selection nodes specified; selection is recoverable with covariate adjustment.";
+            treatment, outcome,
         )
     end
 
@@ -246,7 +269,8 @@ function certify_selection(
                 sel_syms,
                 Symbol[],
                 false,
-                "Outcome :$outcome is d-separated from selection node(s) $(join(string.(sel_syms), ", ")) given :$treatment in G_bar(:$treatment).",
+                "Outcome :$outcome is d-separated from selection node(s) $(join(string.(sel_syms), ", ")) given :$treatment in G_bar(:$treatment).";
+                treatment, outcome,
             )
         end
         return SelectionCertificate(
@@ -255,7 +279,8 @@ function certify_selection(
             sel_syms,
             adj_syms,
             false,
-            "Outcome :$outcome is d-separated from selection node(s) $(join(string.(sel_syms), ", ")) given (:$treatment, $(join(string.(adj_syms), ", "))) in G_bar(:$treatment).",
+            "Outcome :$outcome is d-separated from selection node(s) $(join(string.(sel_syms), ", ")) given (:$treatment, $(join(string.(adj_syms), ", "))) in G_bar(:$treatment).";
+            treatment, outcome,
         )
     end
 
@@ -266,7 +291,8 @@ function certify_selection(
         sel_syms,
         adj_syms,
         true,
-        "Open path remains between outcome :$outcome and selection node(s) $(join(string.(sel_syms), ", ")) given $cond_str in G_bar(:$treatment); selection bias present.",
+        "Open path remains between outcome :$outcome and selection node(s) $(join(string.(sel_syms), ", ")) given $cond_str in G_bar(:$treatment); selection bias present.";
+        treatment, outcome,
     )
 end
 
