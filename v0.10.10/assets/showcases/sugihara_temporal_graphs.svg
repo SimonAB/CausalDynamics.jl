@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 322" role="img" aria-labelledby="title desc">
+<title id="title">Observationally equivalent temporal graphs with different intervention responses</title>
+<desc id="desc">Left: direct coupling where X at t=1 affects Y at t=2. Right: shared latent driver U at t=1 affecting both X at t=1 and Y at t=2. Intervening on X at t=1 changes Y at t=2 only under direct coupling.</desc>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="#435466"/></marker></defs>
+<rect width="760" height="322" fill="white"/>
+<rect x="14" y="42" width="352" height="248" rx="10" fill="#f7f9fb" stroke="#d9e1e8"/>
+<rect x="394" y="42" width="352" height="248" rx="10" fill="#f7f9fb" stroke="#d9e1e8"/>
+<g fill="#223240" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle">
+  <text x="190" y="28">A. Direct coupling (lag-1 response = 0.56)</text>
+  <text x="570" y="28">B. Shared latent driver (lag-1 response = 0.00)</text>
+</g>
+<g fill="#526577" font-family="sans-serif" font-size="12" text-anchor="middle">
+  <text x="108" y="68">t = 1</text><text x="272" y="68">t = 2</text>
+  <text x="488" y="68">t = 1</text><text x="652" y="68">t = 2</text>
+</g>
+<g stroke="#435466" stroke-width="1.8" marker-end="url(#arrow)">
+    <line x1="151.56" y1="233.0" x2="218.19" y2="207.0"/>
+    <line x1="151.56" y1="139.0" x2="218.19" y2="165.0"/>
+    <line x1="169.0" y1="186.0" x2="207.0" y2="186.0"/>
+    <line x1="488.0" y1="139.0" x2="488.0" y2="165.0"/>
+    <line x1="509.78" y1="139.0" x2="625.09" y2="229.0"/>
+    <line x1="652.0" y1="139.0" x2="652.0" y2="165.0"/>
+    <line x1="549.0" y1="250.0" x2="587.0" y2="250.0"/>
+  </g><g font-family="sans-serif" text-anchor="middle" font-size="12.5" fill="#182936">
+    <rect x="47.0" y="105.0" width="122" height="34" rx="6" fill="#f3dfb6" stroke="#607488"/>
+    <text x="108" y="126.5">X (t = 1)</text>
+    <rect x="47.0" y="169.0" width="122" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="108" y="190.5">Y (t = 1)</text>
+    <rect x="47.0" y="233.0" width="122" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="108" y="254.5">Residual (t = 1)</text>
+    <rect x="211.0" y="105.0" width="122" height="34" rx="6" fill="#e8f0f6" stroke="#607488"/>
+    <text x="272" y="126.5">X (t = 2)</text>
+    <rect x="211.0" y="169.0" width="122" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="272" y="190.5">Y (t = 2)</text>
+    <rect x="211.0" y="233.0" width="122" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="272" y="254.5">Residual (t = 2)</text>
+    <rect x="427.0" y="105.0" width="122" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="488" y="126.5">Driver U (t = 1)</text>
+    <rect x="427.0" y="169.0" width="122" height="34" rx="6" fill="#f3dfb6" stroke="#607488"/>
+    <text x="488" y="190.5">X (t = 1)</text>
+    <rect x="427.0" y="233.0" width="122" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="488" y="254.5">Y (t = 1)</text>
+    <rect x="591.0" y="105.0" width="122" height="34" rx="6" fill="#f3f4f5" stroke="#607488" stroke-dasharray="5,3"/>
+    <text x="652" y="126.5">Driver U (t = 2)</text>
+    <rect x="591.0" y="169.0" width="122" height="34" rx="6" fill="#e8f0f6" stroke="#607488"/>
+    <text x="652" y="190.5">X (t = 2)</text>
+    <rect x="591.0" y="233.0" width="122" height="34" rx="6" fill="#def0e9" stroke="#607488"/>
+    <text x="652" y="254.5">Y (t = 2)</text>
+  </g>
+  <g font-family="sans-serif" font-size="11.5" fill="#435466">
+    <rect x="132" y="300" width="14" height="12" rx="3" fill="#f3dfb6" stroke="#607488"/><text x="152" y="310">Intervened node</text>
+    <rect x="268" y="300" width="14" height="12" rx="3" fill="#def0e9" stroke="#607488"/><text x="288" y="310">Outcome</text>
+    <rect x="368" y="300" width="14" height="12" rx="3" fill="#e8f0f6" stroke="#607488"/><text x="388" y="310">Observed state</text>
+    <rect x="498" y="300" width="14" height="12" rx="3" fill="#f3f4f5" stroke="#607488" stroke-dasharray="3,2"/><text x="518" y="310">Unobserved / exogenous</text>
+  </g>
+</svg>
