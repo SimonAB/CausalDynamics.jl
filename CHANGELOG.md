@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased] — 0.10.9
 
+- Support GraphPPL 5 with RxInfer 6.4 alongside the earlier GraphPPL 4 integration.
 - Use m-separation for mixed graphs and expand bidirected confounding before selection surgery. Propagate reachability in reverse topological order.
 - Retain the estimator's centring convention for joint influences. Distinguish trajectory batches and replay visit-specific seeds across intervention arms.
 
