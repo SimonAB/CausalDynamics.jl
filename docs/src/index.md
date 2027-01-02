@@ -16,10 +16,10 @@ CurrentModule = CausalDynamics
   <p><strong>CausalDynamics.jl</strong> is part of the <a href="https://simonab.github.io/cdcs/">CDCS</a> suite of Julia packages for causal inference in dynamical and complex systems. It owns causal graphs, identification certificates, structural equations, and discrete- or continuous-time dynamical counterfactuals.</p>
   <div class="cdcs-suite-links">
     <a class="cdcs-suite-portal" href="https://simonab.github.io/cdcs/">CDCS Portal →</a>
+    <a href="https://simonab.github.io/CausalWorkbench.jl/dev/">CausalWorkbench.jl</a>
+    <a href="https://simonab.github.io/DAGMakie.jl/dev/">DAGMakie.jl</a>
     <a href="https://simonab.github.io/CausalTargeted.jl/dev/">CausalTargeted.jl</a>
     <a href="https://simonab.github.io/CausalMediation.jl/dev/">CausalMediation.jl</a>
-    <a href="https://simonab.github.io/DAGMakie.jl/dev/">DAGMakie.jl</a>
-    <a href="https://simonab.github.io/CausalWorkbench.jl/dev/">CausalWorkbench.jl</a>
     <a href="https://simonab.github.io/causal-dynamics-book/">CDCS Book</a>
   </div>
 </div>
